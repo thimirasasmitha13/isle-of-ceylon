@@ -1,0 +1,444 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Ceylon Horizon administrator profile stored in the admins allowlist.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["super_admin", "manager"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "FleetVehicle": {
+      "title": "FleetVehicle",
+      "description": "Chauffeur vehicle class with editable tariff structure and availability dates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "seats": { "type": "number" },
+        "luggage": { "type": "number" },
+        "baseFareUsd": { "type": "number" },
+        "perKmUsd": { "type": "number" },
+        "minFareUsd": { "type": "number" },
+        "waitingChargePerHourUsd": { "type": "number" },
+        "extraStopFeeUsd": { "type": "number" },
+        "nightSurchargePercent": { "type": "number" },
+        "tollFeeUsd": { "type": "number" },
+        "airportMeetGreetUsd": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "amenities": { "type": "array" },
+        "blockedDates": { "type": "array" },
+        "assignedDriverDefault": { "type": "string", "maxLength": 100 },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "seats", "luggage", "baseFareUsd", "perKmUsd", "airportMeetGreetUsd", "description", "amenities", "active", "updatedAt"]
+    },
+    "TourPackageDoc": {
+      "title": "TourPackageDoc",
+      "description": "Signature multi-day Sri Lanka tour package managed from the admin dashboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "duration": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "route": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "guests": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "pricePerGuest": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 500 },
+        "image": { "type": "string", "maxLength": 800 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "inclusions": { "type": "array" },
+        "destinationIds": { "type": "array" },
+        "blockedDates": { "type": "array" },
+        "maxGuests": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "duration", "route", "guests", "pricePerGuest", "summary", "image", "imageAlt", "inclusions", "destinationIds", "active", "updatedAt"]
+    },
+    "CityTourDoc": {
+      "title": "CityTourDoc",
+      "description": "Private half-day or full-day city tour circuit across Sri Lankan cities.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "duration": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "pricePerGuestUsd": { "type": "number" },
+        "privateVehicleAddonUsd": { "type": "number" },
+        "startTimes": { "type": "array" },
+        "routeStops": { "type": "array" },
+        "blockedDates": { "type": "array" },
+        "maxGuests": { "type": "number" },
+        "description": { "type": "string", "maxLength": 500 },
+        "image": { "type": "string", "maxLength": 800 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "city", "title", "duration", "pricePerGuestUsd", "privateVehicleAddonUsd", "startTimes", "routeStops", "description", "image", "imageAlt", "active", "updatedAt"]
+    },
+    "ActivityDoc": {
+      "title": "ActivityDoc",
+      "description": "Bookable Sri Lanka excursion such as Yala Leopard Safari, surfing, or ocean charter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Safari", "Surfing", "Culture", "Ocean"] },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "destinationId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "duration": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "pricePerGuestUsd": { "type": "number" },
+        "privateCharterAddonUsd": { "type": "number" },
+        "minGuests": { "type": "number" },
+        "maxGuests": { "type": "number" },
+        "timeSlots": { "type": "array" },
+        "blockedDates": { "type": "array" },
+        "description": { "type": "string", "maxLength": 500 },
+        "highlights": { "type": "array" },
+        "image": { "type": "string", "maxLength": 800 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "region", "destinationId", "duration", "pricePerGuestUsd", "privateCharterAddonUsd", "minGuests", "maxGuests", "timeSlots", "description", "highlights", "image", "imageAlt", "active", "updatedAt"]
+    },
+    "DestinationDoc": {
+      "title": "DestinationDoc",
+      "description": "Curated Sri Lankan destination profile and custom tour nightly pricing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Highlands", "Coast", "Heritage", "Wildlife"] },
+        "coordinates": { "type": "string", "maxLength": 80 },
+        "elevationOrCoast": { "type": "string", "maxLength": 80 },
+        "bestSeason": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 700 },
+        "highlights": { "type": "array" },
+        "stayStyle": { "type": "string", "maxLength": 140 },
+        "image": { "type": "string", "maxLength": 800 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "svgContourType": { "type": "string", "enum": ["highlands", "ocean", "none"] },
+        "recommendedNights": { "type": "number" },
+        "nightlyEstateUsd": { "type": "number" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "region", "category", "coordinates", "elevationOrCoast", "bestSeason", "tagline", "description", "highlights", "stayStyle", "imageAlt", "recommendedNights", "nightlyEstateUsd", "lat", "lng", "active", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Permanent Firebase Storage media metadata stored for the admin Media Library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Hero", "Destination", "Tour", "Activity", "Fleet", "Occasion", "Brand"] },
+        "url": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 350 },
+        "altText": { "type": "string", "maxLength": 240 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "sizeBytes": { "type": "number" },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "url", "storagePath", "altText", "mimeType", "sizeBytes", "uploadedBy", "createdAt", "updatedAt"]
+    },
+    "SiteConfigDoc": {
+      "title": "SiteConfigDoc",
+      "description": "Publicly readable pricing rules, storefront content, SEO settings, and legal policies.",
+      "type": "object",
+      "properties": {
+        "configType": { "type": "string", "enum": ["pricing", "content", "seo", "policies"] },
+        "roundTripDiscountRate": { "type": "number" },
+        "baseLogisticsPerDayUsd": { "type": "number" },
+        "additionalGuestPerNightUsd": { "type": "number" },
+        "accommodationTiers": { "type": "array" },
+        "transportOptions": { "type": "array" },
+        "heroEyebrow": { "type": "string", "maxLength": 120 },
+        "heroTitle": { "type": "string", "maxLength": 180 },
+        "heroSubtitle": { "type": "string", "maxLength": 400 },
+        "aboutTitle": { "type": "string", "maxLength": 180 },
+        "aboutSubtitle": { "type": "string", "maxLength": 500 },
+        "conciergeEmail": { "type": "string", "maxLength": 140 },
+        "conciergePhone": { "type": "string", "maxLength": 60 },
+        "conciergeWhatsapp": { "type": "string", "maxLength": 60 },
+        "officeAddress": { "type": "string", "maxLength": 200 },
+        "brandLogoUrl": { "type": "string", "maxLength": 1000 },
+        "activeOccasionId": { "type": "string", "maxLength": 100 },
+        "occasionDisplayMode": { "type": "string", "enum": ["full", "subtle"] },
+        "seasonalMode": { "type": "string", "maxLength": 100 },
+        "seasonalModeEnabled": { "type": "boolean" },
+        "seasonalAutoSchedule": { "type": "boolean" },
+        "seasonalEffectsEnabled": { "type": "boolean" },
+        "seasonalSpotlightEnabled": { "type": "boolean" },
+        "seasonalBannerText": { "type": "string", "maxLength": 200 },
+        "googleReviewsUrl": { "type": "string", "maxLength": 500 },
+        "googlePlaceId": { "type": "string", "maxLength": 140 },
+        "tripadvisorReviewsUrl": { "type": "string", "maxLength": 500 },
+        "seoTitle": { "type": "string", "maxLength": 160 },
+        "seoDescription": { "type": "string", "maxLength": 360 },
+        "canonicalBaseUrl": { "type": "string", "maxLength": 300 },
+        "ogImageUrl": { "type": "string", "maxLength": 1000 },
+        "keywords": { "type": "string", "maxLength": 400 },
+        "googleAnalyticsId": { "type": "string", "maxLength": 60 },
+        "googleSearchConsoleMeta": { "type": "string", "maxLength": 160 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "businessLegalName": { "type": "string", "maxLength": 160 },
+        "businessCountry": { "type": "string", "maxLength": 80 },
+        "privacyPolicy": { "type": "string", "maxLength": 12000 },
+        "termsConditions": { "type": "string", "maxLength": 12000 },
+        "bookingPolicy": { "type": "string", "maxLength": 12000 },
+        "cancellationPolicy": { "type": "string", "maxLength": 12000 },
+        "refundPolicy": { "type": "string", "maxLength": 12000 },
+        "paymentPolicy": { "type": "string", "maxLength": 12000 },
+        "cookiePolicy": { "type": "string", "maxLength": 12000 },
+        "policyUpdatedLabel": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configType", "updatedAt"]
+    },
+    "SpecialOccasionThemeDoc": {
+      "title": "SpecialOccasionThemeDoc",
+      "description": "Published or unpublished special occasion and Sri Lankan festival theme studio configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Original", "Sri Lankan Festival", "International Holiday", "Seasonal", "Custom Occasion"] },
+        "isCustom": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "hasUnpublishedChanges": { "type": "boolean" },
+        "publishedJson": { "type": "string", "maxLength": 24000 },
+        "draftJson": { "type": "string", "maxLength": 24000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "isCustom", "published", "hasUnpublishedChanges", "publishedJson", "draftJson", "createdAt", "updatedAt"]
+    },
+    "BookingRecord": {
+      "title": "BookingRecord",
+      "description": "Traveler dossier submission containing private contact details, payment ledger, driver assignment, and itinerary items.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceCode": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerEmail": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "packageId": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "packageName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "serviceCategory": { "type": "string", "enum": ["package", "custom_tour", "taxi", "city_tour", "activity"] },
+        "travelWindow": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "travelDate": { "type": "string", "maxLength": 40 },
+        "returnDate": { "type": "string", "maxLength": 40 },
+        "guests": { "type": "number" },
+        "destinations": { "type": "array" },
+        "transferSummary": { "type": "string", "maxLength": 300 },
+        "transferKm": { "type": "number" },
+        "transferUsd": { "type": "number" },
+        "cityToursSummary": { "type": "string", "maxLength": 400 },
+        "activitiesSummary": { "type": "string", "maxLength": 400 },
+        "totalUsd": { "type": "number" },
+        "currencyCode": { "type": "string", "enum": ["USD", "LKR", "EUR", "GBP", "AUD", "SGD", "AED"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "internalNotes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "under_review", "confirmed", "driver_assigned", "in_progress", "completed", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "deposit_paid", "paid", "partially_refunded", "refunded"] },
+        "paymentMethod": { "type": "string", "enum": ["pending", "bank_transfer", "stripe_link", "payhere_link", "card_terminal", "cash"] },
+        "paymentReference": { "type": "string", "maxLength": 120 },
+        "amountPaidUsd": { "type": "number" },
+        "refundAmountUsd": { "type": "number" },
+        "refundNotes": { "type": "string", "maxLength": 400 },
+        "assignedDriverName": { "type": "string", "maxLength": 100 },
+        "assignedDriverPhone": { "type": "string", "maxLength": 40 },
+        "assignedVehiclePlate": { "type": "string", "maxLength": 60 },
+        "policyAccepted": { "type": "boolean" },
+        "policyAcceptedAt": { "type": "string", "maxLength": 60 },
+        "statusHistory": { "type": "array" },
+        "communicationLogs": { "type": "array" },
+        "notificationLogs": { "type": "array" },
+        "pricingBreakdownJson": { "type": "string", "maxLength": 4000 },
+        "customerId": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceCode", "customerName", "customerEmail", "packageId", "packageName", "travelWindow", "guests", "destinations", "totalUsd", "currencyCode", "status", "createdAt", "updatedAt"]
+    },
+    "BookingPublicStatus": {
+      "title": "BookingPublicStatus",
+      "description": "PII-free booking tracking view keyed by referenceCode with emailHash verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceCode": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "emailHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "packageName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "serviceCategory": { "type": "string", "enum": ["package", "custom_tour", "taxi", "city_tour", "activity"] },
+        "travelDate": { "type": "string", "maxLength": 40 },
+        "guests": { "type": "number" },
+        "destinations": { "type": "array" },
+        "totalUsd": { "type": "number" },
+        "currencyCode": { "type": "string", "enum": ["USD", "LKR", "EUR", "GBP", "AUD", "SGD", "AED"] },
+        "status": { "type": "string", "enum": ["pending", "under_review", "confirmed", "driver_assigned", "in_progress", "completed", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "deposit_paid", "paid", "partially_refunded", "refunded"] },
+        "amountPaidUsd": { "type": "number" },
+        "assignedDriverLabel": { "type": "string", "maxLength": 100 },
+        "statusHistory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceCode", "emailHash", "packageName", "guests", "totalUsd", "currencyCode", "status", "createdAt", "updatedAt"]
+    },
+    "BookingRequestDoc": {
+      "title": "BookingRequestDoc",
+      "description": "Customer-submitted cancellation or modification request reviewed by administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceCode": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "customerEmail": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "requestType": { "type": "string", "enum": ["cancellation", "modification"] },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "requestedDetails": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "applied", "declined"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceCode", "customerEmail", "requestType", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "CustomerRecord": {
+      "title": "CustomerRecord",
+      "description": "Private traveler profile and lifetime concierge history accessible only to admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "maxLength": 80 },
+        "preferredCurrency": { "type": "string", "enum": ["USD", "LKR", "EUR", "GBP", "AUD", "SGD", "AED"] },
+        "vipTier": { "type": "string", "enum": ["Standard", "Priority", "Sovereign"] },
+        "bookingsCount": { "type": "number" },
+        "lifetimeValueUsd": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "email", "preferredCurrency", "vipTier", "bookingsCount", "lifetimeValueUsd", "createdAt", "updatedAt"]
+    },
+    "AdminSettingDoc": {
+      "title": "AdminSettingDoc",
+      "description": "Private admin operational settings including currency markup and Email/WhatsApp alert preferences.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "defaultCurrency": { "type": "string", "enum": ["USD", "LKR", "EUR", "GBP", "AUD", "SGD", "AED"] },
+        "exchangeMarkupPercent": { "type": "number" },
+        "emailNotificationsEnabled": { "type": "boolean" },
+        "alertRecipientEmail": { "type": "string", "maxLength": 160 },
+        "whatsappNotificationsEnabled": { "type": "boolean" },
+        "whatsappBusinessNumber": { "type": "string", "maxLength": 40 },
+        "autoReplyTemplate": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "defaultCurrency", "exchangeMarkupPercent", "emailNotificationsEnabled", "whatsappNotificationsEnabled", "updatedAt"]
+    },
+    "AdminActivityLogDoc": {
+      "title": "AdminActivityLogDoc",
+      "description": "Immutable admin audit log recording administrative updates with identity and timestamp.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "actorEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "action", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized Ceylon Horizon administrators allowlist."
+    },
+    "/fleetVehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/FleetVehicle" },
+      "description": "Editable transfer fleet vehicles, tariffs, and blocked availability dates."
+    },
+    "/tourPackages/{packageId}": {
+      "schema": { "$ref": "#/entities/TourPackageDoc" },
+      "description": "Editable multi-day tour packages."
+    },
+    "/cityTours/{cityTourId}": {
+      "schema": { "$ref": "#/entities/CityTourDoc" },
+      "description": "Editable half-day and full-day private city tours."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityDoc" },
+      "description": "Editable excursions including safaris, surfing, and cultural programs."
+    },
+    "/destinations/{destinationId}": {
+      "schema": { "$ref": "#/entities/DestinationDoc" },
+      "description": "Editable Sri Lankan destinations and estate nightly rates."
+    },
+    "/mediaAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Private admin-managed Firebase Storage image asset registry."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfigDoc" },
+      "description": "Publicly readable pricing rules, storefront content, SEO, and legal policy drafts."
+    },
+    "/specialOccasionThemes/{themeId}": {
+      "schema": { "$ref": "#/entities/SpecialOccasionThemeDoc" },
+      "description": "Custom and customized Special Occasion Studio themes with draft/publish workflow."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BookingRecord" },
+      "description": "Traveler reservation submissions; write-once public create, admin-only read and status/finance management."
+    },
+    "/bookingPublicStatus/{refCode}": {
+      "schema": { "$ref": "#/entities/BookingPublicStatus" },
+      "description": "PII-free single-get booking status tracker indexed by referenceCode."
+    },
+    "/bookingRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/BookingRequestDoc" },
+      "description": "Customer cancellation and modification requests; public create-only, admin read/manage."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Private customer CRM records; admin-only access."
+    },
+    "/adminSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdminSettingDoc" },
+      "description": "Private currency and notification preferences; super-admin write, admin read."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminActivityLogDoc" },
+      "description": "Immutable administrator activity audit logs; admin read and create-only."
+    }
+  }
+}

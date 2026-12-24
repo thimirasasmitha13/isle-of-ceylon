@@ -207,8 +207,8 @@ export function AdminPortal({
     DEFAULT_ADMIN_SETTINGS,
   );
 
-  const loadAllAdminData = useCallback(async () => {
-    if (!authReady || !isAdmin || FIREBASE_AUTH_ONLY) return;
+  const loadAllAdminData = useCallback(async (showFeedback = false) => {
+    if (!authReady || !isAdmin) return;
     setLoadingData(true);
     try {
       const results = await Promise.allSettled([
@@ -261,7 +261,13 @@ export function AdminPortal({
       if (failedCount > 0) {
         console.warn(`${failedCount} admin data module(s) failed to load.`);
         setStatusBanner(
-          `${failedCount} data section(s) could not be refreshed from Firestore. Check your connection or Firestore rules.`,
+          `${failedCount} data section(s) could not be refreshed. Check your connection or settings.`,
+        );
+      } else if (showFeedback) {
+        setStatusBanner(
+          FIREBASE_AUTH_ONLY
+            ? 'Refreshed bookings, catalog, and settings from local browser storage.'
+            : 'Refreshed all bookings, catalog, and settings.',
         );
       }
 
@@ -274,7 +280,7 @@ export function AdminPortal({
   }, [authReady, isAdmin, refreshCatalog, setMarkupPercent]);
 
   useEffect(() => {
-    if (authReady && isAdmin && user && !FIREBASE_AUTH_ONLY) {
+    if (authReady && isAdmin && user) {
       if (loginLoggedRef.current !== user.uid) {
         loginLoggedRef.current = user.uid;
         void logAdminActivity({
@@ -772,7 +778,7 @@ export function AdminPortal({
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => void loadAllAdminData()}
+              onClick={() => void loadAllAdminData(true)}
               disabled={loadingData}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -807,6 +813,15 @@ export function AdminPortal({
           <div aria-hidden="true" className="royal-ambient-glow pointer-events-none absolute inset-0" />
 
           <div className="relative z-10 mx-auto max-w-6xl">
+            {FIREBASE_AUTH_ONLY && (
+              <div
+                role="status"
+                className="mb-4 rounded-xl border border-blue-400/25 bg-blue-950/35 px-4 py-2.5 text-xs text-blue-100/90"
+              >
+                Auth-only mode: Firebase Authentication is active while cloud Firestore &amp; Storage are paused. Bookings, catalog updates, and admin actions work locally in this browser.
+              </div>
+            )}
+
             {authWarning && (
               <div
                 role="alert"

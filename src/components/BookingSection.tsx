@@ -1839,7 +1839,11 @@ export function BookingSection({
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                           <GooglePlaceSearchInput
                             id="taxi-pickup"
-                            label="Pickup Location (Google Maps Search)"
+                            label={
+                              hasMapsKey
+                                ? 'Pickup Location (Google Maps Search)'
+                                : 'Pickup Location'
+                            }
                             placeholder="Search airport, hotel, or city..."
                             hasMapsKey={hasMapsKey}
                             value={taxiPickup}
@@ -1850,7 +1854,11 @@ export function BookingSection({
                           />
                           <GooglePlaceSearchInput
                             id="taxi-dropoff"
-                            label="Drop-off Location (Google Maps Search)"
+                            label={
+                              hasMapsKey
+                                ? 'Drop-off Location (Google Maps Search)'
+                                : 'Drop-off Location'
+                            }
                             placeholder="Search hotel, villa, or city..."
                             hasMapsKey={hasMapsKey}
                             value={taxiDropoff}
@@ -1859,6 +1867,25 @@ export function BookingSection({
                               setTaxiDropoff(pt.label);
                             }}
                           />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-slate-400 mr-1">Quick pickup:</span>
+                          {(catalog.transfer.presetHubs.length > 0
+                            ? catalog.transfer.presetHubs
+                            : DEFAULT_CATALOG_CONFIG.transfer.presetHubs
+                          )
+                            .slice(0, 5)
+                            .map((hub) => (
+                              <button
+                                key={`qt-pick-${hub.id}`}
+                                type="button"
+                                onClick={() => setTaxiPickup(hub.label)}
+                                className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-slate-300 hover:border-blue-400/40 hover:text-white cursor-pointer"
+                              >
+                                {hub.shortName}
+                              </button>
+                            ))}
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -31,6 +31,7 @@ import {
 import { CatalogConfig } from '../../config/catalogConfig';
 import { useAuth } from '../../context/AuthContext';
 import { useCatalog } from '../../context/CatalogContext';
+import { FIREBASE_AUTH_ONLY } from '../../firebase';
 import {
   SupportedCurrency,
   useCurrency,
@@ -446,13 +447,17 @@ export function AdminOverviewModule({
           actorEmail: user.email || 'admin',
           action: 'seed_catalog_defaults',
           targetId: 'catalog',
-          summary: 'Synchronized default Sri Lanka fleet, packages, activities, and destinations to Firestore.',
+          summary: FIREBASE_AUTH_ONLY
+            ? 'Initialized default Sri Lanka fleet, packages, activities, and destinations in local browser storage.'
+            : 'Synchronized default Sri Lanka fleet, packages, activities, and destinations to Firestore.',
         });
       }
       await refreshCatalog();
       await onReload();
       onStatus(
-        'Published all Sri Lanka fleet, tours, activities, and destinations to Firestore.',
+        FIREBASE_AUTH_ONLY
+          ? 'Initialized all Sri Lanka fleet, tours, activities, and destinations in local browser storage.'
+          : 'Published all Sri Lanka fleet, tours, activities, and destinations to Firestore.',
       );
     } finally {
       setSeeding(false);

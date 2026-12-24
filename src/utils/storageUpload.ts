@@ -4,7 +4,7 @@ import {
   ref,
   uploadBytesResumable,
 } from 'firebase/storage';
-import { storage } from '../firebase';
+import { FIREBASE_AUTH_ONLY, storage } from '../firebase';
 
 export type MediaUploadCategory =
   | 'Hero'
@@ -96,6 +96,25 @@ export async function uploadMediaToFirebaseStorage(params: {
     params.file.type,
     params.category,
   );
+
+  if (FIREBASE_AUTH_ONLY) {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Unable to read image file locally.'));
+      reader.readAsDataURL(params.file);
+    });
+    params.onProgress?.(100);
+    return {
+      url: dataUrl,
+      storagePath: `local/${storagePath}`,
+      mimeType: params.file.type,
+      sizeBytes: params.file.size,
+      fileName: params.file.name,
+      provider: 'firebase-storage',
+    };
+  }
+
   const objectRef = ref(storage, storagePath);
 
   const task = uploadBytesResumable(objectRef, params.file, {
@@ -157,7 +176,7 @@ export async function uploadMediaToFirebaseStorage(params: {
  * Preserves built-in `/src/assets/...` images and legacy `/uploads/...` references safely.
  */
 export async function safeDeleteFirebaseStorageMedia(storagePath?: string): Promise<boolean> {
-  if (!storagePath || !storagePath.startsWith('media/')) {
+  if (FIREBASE_AUTH_ONLY || !storagePath || !storagePath.startsWith('media/')) {
     return false;
   }
   try {

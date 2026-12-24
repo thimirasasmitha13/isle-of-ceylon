@@ -31,7 +31,14 @@ import {
   OccasionDisplayMode,
   SpecialOccasionTheme,
 } from '../config/specialOccasions';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, FIREBASE_AUTH_ONLY, handleFirestoreError, OperationType } from '../firebase';
+import {
+  localDeleteDoc,
+  localGetDoc,
+  localListDocs,
+  localSetDoc,
+  localUpdateDoc,
+} from './localAuthOnlyStore';
 import { AdminProfile } from '../context/AuthContext';
 import { SupportedCurrency } from '../context/CurrencyContext';
 
@@ -423,6 +430,139 @@ export async function loadPublishedCatalog(): Promise<LoadedStorefrontCatalog> {
   const customThemesMap: Record<string, SpecialOccasionTheme> = {};
   let fromFirestore = false;
 
+  if (FIREBASE_AUTH_ONLY) {
+    const localFleet = localListDocs<AdminFleetVehicle>('fleetVehicles').filter(
+      (v) => v.active !== false,
+    );
+    if (localFleet.length > 0) {
+      fromFirestore = true;
+      nextConfig.transfer.vehicles = localFleet.sort(
+        (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
+      );
+    }
+    const localPkgs = localListDocs<AdminTourPackage>('tourPackages').filter(
+      (p) => p.active !== false,
+    );
+    if (localPkgs.length > 0) {
+      fromFirestore = true;
+      nextPackages = localPkgs;
+    }
+    const localCityTours = localListDocs<AdminCityTour>('cityTours').filter(
+      (c) => c.active !== false,
+    );
+    if (localCityTours.length > 0) {
+      fromFirestore = true;
+      nextConfig.cityTours = localCityTours;
+    }
+    const localActs = localListDocs<AdminActivity>('activities').filter(
+      (a) => a.active !== false,
+    );
+    if (localActs.length > 0) {
+      fromFirestore = true;
+      nextConfig.activities = localActs;
+    }
+    const localDests = localListDocs<AdminDestination>('destinations').filter(
+      (d) => d.active !== false,
+    );
+    if (localDests.length > 0) {
+      fromFirestore = true;
+      nextDestinations = localDests.map((d) => ({
+        ...d,
+        svgContourType:
+          d.svgContourType === 'highlands' || d.svgContourType === 'ocean'
+            ? d.svgContourType
+            : undefined,
+      }));
+      const pricingMap: typeof nextConfig.tourBuilder.destinationPricing = {};
+      for (const d of localDests) {
+        pricingMap[d.id] = {
+          destinationId: d.id,
+          recommendedNights: d.recommendedNights,
+          nightlyEstateUsd: d.nightlyEstateUsd,
+          lat: d.lat,
+          lng: d.lng,
+        };
+      }
+      nextConfig.tourBuilder.destinationPricing = pricingMap;
+    }
+    const p = localGetDoc<Record<string, unknown>>('siteConfig', 'pricing');
+    if (p) {
+      fromFirestore = true;
+      if (typeof p.roundTripDiscountRate === 'number') {
+        nextConfig.transfer.roundTripDiscountRate = p.roundTripDiscountRate;
+      }
+      if (typeof p.baseLogisticsPerDayUsd === 'number') {
+        nextConfig.tourBuilder.baseLogisticsPerDayUsd = p.baseLogisticsPerDayUsd;
+      }
+      if (typeof p.additionalGuestPerNightUsd === 'number') {
+        nextConfig.tourBuilder.additionalGuestPerNightUsd =
+          p.additionalGuestPerNightUsd;
+      }
+      if (Array.isArray(p.accommodationTiers) && p.accommodationTiers.length > 0) {
+        nextConfig.tourBuilder.accommodationTiers = p.accommodationTiers;
+      }
+      if (Array.isArray(p.transportOptions) && p.transportOptions.length > 0) {
+        nextConfig.tourBuilder.transportOptions = p.transportOptions;
+      }
+    }
+    const c = localGetDoc<Partial<SiteContentConfig>>('siteConfig', 'content');
+    if (c) {
+      fromFirestore = true;
+      const resolvedId =
+        c.activeOccasionId ||
+        (c.seasonalModeEnabled === false ? 'default' : c.seasonalMode) ||
+        'default';
+      nextContent = {
+        ...nextContent,
+        ...c,
+        activeOccasionId: c.seasonalModeEnabled === false ? 'default' : resolvedId,
+        occasionDisplayMode: c.occasionDisplayMode === 'subtle' ? 'subtle' : 'full',
+        seasonalMode: c.seasonalMode || resolvedId,
+        seasonalModeEnabled:
+          typeof c.seasonalModeEnabled === 'boolean'
+            ? c.seasonalModeEnabled
+            : resolvedId !== 'default',
+      };
+    }
+    const s = localGetDoc<Partial<SiteSeoConfig>>('siteConfig', 'seo');
+    if (s) {
+      fromFirestore = true;
+      nextSeo = { ...nextSeo, ...s };
+    }
+    const pol = localGetDoc<Partial<SitePoliciesConfig>>('siteConfig', 'policies');
+    if (pol) {
+      fromFirestore = true;
+      nextPolicies = { ...nextPolicies, ...pol };
+    }
+    const localThemes = localListDocs<{ published?: boolean; publishedJson?: string }>(
+      'specialOccasionThemes',
+    ).filter((t) => Boolean(t.published));
+    for (const t of localThemes) {
+      if (typeof t.publishedJson === 'string') {
+        try {
+          const parsed = JSON.parse(t.publishedJson) as SpecialOccasionTheme;
+          if (parsed && parsed.id) {
+            customThemesMap[parsed.id] = { ...parsed, published: true };
+            fromFirestore = true;
+          }
+        } catch {
+          // Skip invalid local theme JSON
+        }
+      }
+    }
+
+    return {
+      config: nextConfig,
+      packages: nextPackages,
+      destinations: nextDestinations,
+      siteContent: nextContent,
+      seoConfig: nextSeo,
+      policiesConfig: nextPolicies,
+      customThemesMap,
+      fromFirestore,
+    };
+  }
+
   try {
     const [
       fleetSnap,
@@ -738,6 +878,20 @@ export async function submitPublicBooking(input: {
     updatedAt: serverTimestamp(),
   };
 
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('bookings', bookingId, {
+      ...payload,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    localSetDoc('bookingPublicStatus', refCode, {
+      ...publicTrackerPayload,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    return bookingId;
+  }
+
   try {
     const batch = writeBatch(db);
     batch.set(doc(db, 'bookings', bookingId), payload);
@@ -755,6 +909,12 @@ export async function lookupPublicBookingStatus(
 ): Promise<BookingPublicStatus | null> {
   const cleanRef = referenceCode.trim().replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
   if (cleanRef.length < 6) return null;
+  if (FIREBASE_AUTH_ONLY) {
+    const data = localGetDoc<BookingPublicStatus>('bookingPublicStatus', cleanRef);
+    if (!data) return null;
+    const candidateHash = await hashEmailForTracker(email);
+    return candidateHash === data.emailHash ? data : null;
+  }
   try {
     const snap = await getDoc(doc(db, 'bookingPublicStatus', cleanRef));
     if (!snap.exists()) return null;
@@ -787,6 +947,22 @@ export async function submitCustomerBookingRequest(input: {
     'CHBOOK',
   );
 
+  if (FIREBASE_AUTH_ONLY) {
+    const nowIso = new Date().toISOString();
+    localSetDoc('bookingRequests', reqId, {
+      id: reqId,
+      referenceCode: cleanRef,
+      customerEmail: clampMinStr(input.customerEmail, 5, 160, 'guest@example.com'),
+      requestType: input.requestType,
+      reason: clampMinStr(input.reason, 3, 500, 'Customer request'),
+      requestedDetails: clampStr(input.requestedDetails, 600),
+      status: 'open',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    return reqId;
+  }
+
   try {
     await setDoc(doc(db, 'bookingRequests', reqId), {
       id: reqId,
@@ -809,6 +985,67 @@ export async function submitCustomerBookingRequest(input: {
 // Explicit Admin Database Seed (Publishes Initial Sri Lanka Catalog Once)
 // ---------------------------------------------------------------------------
 export async function seedDefaultCatalogToFirestore(): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    const nowIso = new Date().toISOString();
+    DEFAULT_CATALOG_CONFIG.transfer.vehicles.forEach((v, idx) => {
+      localSetDoc('fleetVehicles', v.id, { ...v, active: true, sortOrder: idx, updatedAt: nowIso });
+    });
+    TOUR_PACKAGES.forEach((pkg) => {
+      localSetDoc('tourPackages', pkg.id, { ...pkg, active: true, updatedAt: nowIso });
+    });
+    DEFAULT_CATALOG_CONFIG.cityTours.forEach((cityTour) => {
+      localSetDoc('cityTours', cityTour.id, { ...cityTour, active: true, updatedAt: nowIso });
+    });
+    DEFAULT_CATALOG_CONFIG.activities.forEach((act) => {
+      localSetDoc('activities', act.id, { ...act, active: true, updatedAt: nowIso });
+    });
+    DESTINATIONS.forEach((dest) => {
+      const p = DEFAULT_CATALOG_CONFIG.tourBuilder.destinationPricing[dest.id];
+      localSetDoc('destinations', dest.id, {
+        id: dest.id,
+        name: dest.name,
+        region: dest.region,
+        category: dest.category,
+        coordinates: dest.coordinates,
+        elevationOrCoast: dest.elevationOrCoast,
+        bestSeason: dest.bestSeason,
+        tagline: dest.tagline,
+        description: dest.description,
+        highlights: dest.highlights,
+        stayStyle: dest.stayStyle,
+        image: dest.image ?? '',
+        imageAlt: dest.imageAlt,
+        svgContourType: dest.svgContourType ?? 'none',
+        recommendedNights: p?.recommendedNights ?? 2,
+        nightlyEstateUsd: p?.nightlyEstateUsd ?? 450,
+        lat: p?.lat ?? 7.2906,
+        lng: p?.lng ?? 80.6337,
+        active: true,
+        updatedAt: nowIso,
+      });
+    });
+    localSetDoc('siteConfig', 'pricing', {
+      configType: 'pricing',
+      roundTripDiscountRate: DEFAULT_CATALOG_CONFIG.transfer.roundTripDiscountRate,
+      baseLogisticsPerDayUsd: DEFAULT_CATALOG_CONFIG.tourBuilder.baseLogisticsPerDayUsd,
+      additionalGuestPerNightUsd:
+        DEFAULT_CATALOG_CONFIG.tourBuilder.additionalGuestPerNightUsd,
+      accommodationTiers: DEFAULT_CATALOG_CONFIG.tourBuilder.accommodationTiers,
+      transportOptions: DEFAULT_CATALOG_CONFIG.tourBuilder.transportOptions,
+      updatedAt: nowIso,
+    });
+    localSetDoc('siteConfig', 'content', {
+      configType: 'content',
+      ...DEFAULT_SITE_CONTENT,
+      updatedAt: nowIso,
+    });
+    localSetDoc('adminSettings', 'operations', {
+      ...DEFAULT_ADMIN_SETTINGS,
+      updatedAt: nowIso,
+    });
+    return;
+  }
+
   try {
     const batch = writeBatch(db);
 
@@ -908,6 +1145,11 @@ export async function seedDefaultCatalogToFirestore(): Promise<void> {
 // Admin Fetch Helpers (Bounded Queries)
 // ---------------------------------------------------------------------------
 export async function fetchAllAdminFleet(): Promise<AdminFleetVehicle[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<AdminFleetVehicle>('fleetVehicles').sort(
+      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
+    );
+  }
   try {
     const snap = await getDocs(query(collection(db, 'fleetVehicles'), limit(40)));
     return snap.docs
@@ -919,6 +1161,9 @@ export async function fetchAllAdminFleet(): Promise<AdminFleetVehicle[]> {
 }
 
 export async function fetchAllAdminPackages(): Promise<AdminTourPackage[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<AdminTourPackage>('tourPackages');
+  }
   try {
     const snap = await getDocs(query(collection(db, 'tourPackages'), limit(40)));
     return snap.docs.map((d) => d.data() as AdminTourPackage);
@@ -928,6 +1173,9 @@ export async function fetchAllAdminPackages(): Promise<AdminTourPackage[]> {
 }
 
 export async function fetchAllAdminCityTours(): Promise<AdminCityTour[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<AdminCityTour>('cityTours');
+  }
   try {
     const snap = await getDocs(query(collection(db, 'cityTours'), limit(40)));
     return snap.docs.map((d) => d.data() as AdminCityTour);
@@ -937,6 +1185,9 @@ export async function fetchAllAdminCityTours(): Promise<AdminCityTour[]> {
 }
 
 export async function fetchAllAdminActivities(): Promise<AdminActivity[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<AdminActivity>('activities');
+  }
   try {
     const snap = await getDocs(query(collection(db, 'activities'), limit(60)));
     return snap.docs.map((d) => d.data() as AdminActivity);
@@ -946,6 +1197,9 @@ export async function fetchAllAdminActivities(): Promise<AdminActivity[]> {
 }
 
 export async function fetchAllAdminDestinations(): Promise<AdminDestination[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<AdminDestination>('destinations');
+  }
   try {
     const snap = await getDocs(query(collection(db, 'destinations'), limit(40)));
     return snap.docs.map((d) => d.data() as AdminDestination);
@@ -955,6 +1209,9 @@ export async function fetchAllAdminDestinations(): Promise<AdminDestination[]> {
 }
 
 export async function fetchBookingsAdmin(): Promise<BookingRecord[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<BookingRecord>('bookings', true);
+  }
   try {
     const snap = await getDocs(
       query(collection(db, 'bookings'), orderBy('createdAt', 'desc'), limit(100)),
@@ -966,6 +1223,9 @@ export async function fetchBookingsAdmin(): Promise<BookingRecord[]> {
 }
 
 export async function fetchCustomersAdmin(): Promise<CustomerRecord[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<CustomerRecord>('customers', true);
+  }
   try {
     const snap = await getDocs(
       query(collection(db, 'customers'), orderBy('updatedAt', 'desc'), limit(100)),
@@ -977,6 +1237,9 @@ export async function fetchCustomersAdmin(): Promise<CustomerRecord[]> {
 }
 
 export async function fetchMediaAssetsAdmin(): Promise<MediaAssetRecord[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<MediaAssetRecord>('mediaAssets', true);
+  }
   try {
     const snap = await getDocs(
       query(collection(db, 'mediaAssets'), orderBy('createdAt', 'desc'), limit(100)),
@@ -988,6 +1251,9 @@ export async function fetchMediaAssetsAdmin(): Promise<MediaAssetRecord[]> {
 }
 
 export async function fetchAdminTeam(): Promise<AdminProfile[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<AdminProfile>('admins');
+  }
   try {
     const snap = await getDocs(query(collection(db, 'admins'), limit(30)));
     return snap.docs.map((d) => d.data() as AdminProfile);
@@ -997,6 +1263,9 @@ export async function fetchAdminTeam(): Promise<AdminProfile[]> {
 }
 
 export async function fetchAdminSettings(): Promise<AdminOperationalSettings> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localGetDoc<AdminOperationalSettings>('adminSettings', 'operations') ?? DEFAULT_ADMIN_SETTINGS;
+  }
   try {
     const snap = await getDoc(doc(db, 'adminSettings', 'operations'));
     if (snap.exists()) {
@@ -1014,47 +1283,54 @@ export async function fetchAdminSettings(): Promise<AdminOperationalSettings> {
 export async function saveFleetVehicle(vehicle: AdminFleetVehicle): Promise<void> {
   const id = sanitizeId(vehicle.id);
   const path = `fleetVehicles/${id}`;
+  const docData: Record<string, unknown> = {
+    id,
+    name: clampMinStr(vehicle.name, 2, 120, 'Chauffeur Class'),
+    category: clampMinStr(vehicle.category, 2, 60, 'Private Cabin'),
+    seats: Math.max(1, Math.min(24, Number(vehicle.seats) || 2)),
+    luggage: Math.max(0, Math.min(30, Number(vehicle.luggage) || 2)),
+    baseFareUsd: Math.max(0, Math.min(5000, Number(vehicle.baseFareUsd) || 0)),
+    perKmUsd: Math.max(0, Math.min(100, Number(vehicle.perKmUsd) || 0)),
+    minFareUsd: Math.max(0, Math.min(5000, Number(vehicle.minFareUsd) || 0)),
+    waitingChargePerHourUsd: Math.max(
+      0,
+      Math.min(1000, Number(vehicle.waitingChargePerHourUsd) || 0),
+    ),
+    extraStopFeeUsd: Math.max(0, Math.min(500, Number(vehicle.extraStopFeeUsd) || 0)),
+    nightSurchargePercent: Math.max(
+      0,
+      Math.min(100, Number(vehicle.nightSurchargePercent) || 0),
+    ),
+    tollFeeUsd: Math.max(0, Math.min(500, Number(vehicle.tollFeeUsd) || 0)),
+    airportMeetGreetUsd: Math.max(
+      0,
+      Math.min(1000, Number(vehicle.airportMeetGreetUsd) || 0),
+    ),
+    description: clampMinStr(
+      vehicle.description,
+      2,
+      400,
+      'Private chauffeured transfer across Sri Lanka.',
+    ),
+    amenities: vehicle.amenities
+      .slice(0, 10)
+      .map((a) => clampStr(a, 80))
+      .filter((a) => a.length > 0),
+    blockedDates: (vehicle.blockedDates ?? [])
+      .slice(0, 120)
+      .map((d) => clampStr(d, 20))
+      .filter((d) => d.length > 0),
+    assignedDriverDefault: clampStr(vehicle.assignedDriverDefault, 100),
+    active: Boolean(vehicle.active),
+    sortOrder: Number(vehicle.sortOrder) || 0,
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('fleetVehicles', id, { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'fleetVehicles', id), {
-      id,
-      name: clampMinStr(vehicle.name, 2, 120, 'Chauffeur Class'),
-      category: clampMinStr(vehicle.category, 2, 60, 'Private Cabin'),
-      seats: Math.max(1, Math.min(24, Number(vehicle.seats) || 2)),
-      luggage: Math.max(0, Math.min(30, Number(vehicle.luggage) || 2)),
-      baseFareUsd: Math.max(0, Math.min(5000, Number(vehicle.baseFareUsd) || 0)),
-      perKmUsd: Math.max(0, Math.min(100, Number(vehicle.perKmUsd) || 0)),
-      minFareUsd: Math.max(0, Math.min(5000, Number(vehicle.minFareUsd) || 0)),
-      waitingChargePerHourUsd: Math.max(
-        0,
-        Math.min(1000, Number(vehicle.waitingChargePerHourUsd) || 0),
-      ),
-      extraStopFeeUsd: Math.max(0, Math.min(500, Number(vehicle.extraStopFeeUsd) || 0)),
-      nightSurchargePercent: Math.max(
-        0,
-        Math.min(100, Number(vehicle.nightSurchargePercent) || 0),
-      ),
-      tollFeeUsd: Math.max(0, Math.min(500, Number(vehicle.tollFeeUsd) || 0)),
-      airportMeetGreetUsd: Math.max(
-        0,
-        Math.min(1000, Number(vehicle.airportMeetGreetUsd) || 0),
-      ),
-      description: clampMinStr(
-        vehicle.description,
-        2,
-        400,
-        'Private chauffeured transfer across Sri Lanka.',
-      ),
-      amenities: vehicle.amenities
-        .slice(0, 10)
-        .map((a) => clampStr(a, 80))
-        .filter((a) => a.length > 0),
-      blockedDates: (vehicle.blockedDates ?? [])
-        .slice(0, 120)
-        .map((d) => clampStr(d, 20))
-        .filter((d) => d.length > 0),
-      assignedDriverDefault: clampStr(vehicle.assignedDriverDefault, 100),
-      active: Boolean(vehicle.active),
-      sortOrder: Number(vehicle.sortOrder) || 0,
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1063,6 +1339,10 @@ export async function saveFleetVehicle(vehicle: AdminFleetVehicle): Promise<void
 }
 
 export async function deleteFleetVehicle(id: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('fleetVehicles', id);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'fleetVehicles', id));
   } catch (err) {
@@ -1077,35 +1357,42 @@ export async function saveTourPackage(pkg: AdminTourPackage): Promise<void> {
     .map((d) => sanitizeId(d))
     .filter((d) => d.length > 0)
     .slice(0, 12);
+  const docData: Record<string, unknown> = {
+    id,
+    name: safeName,
+    duration: clampMinStr(pkg.duration, 2, 60, '7 Nights'),
+    route: clampMinStr(pkg.route, 2, 200, 'Colombo · Sigiriya · Galle'),
+    guests: clampMinStr(pkg.guests, 2, 60, '2 – 6 Guests'),
+    pricePerGuest: Math.max(0, Math.min(100000, Number(pkg.pricePerGuest) || 0)),
+    summary: clampMinStr(
+      pkg.summary,
+      2,
+      500,
+      'Curated private Sri Lanka sanctuary itinerary.',
+    ),
+    image: clampMinStr(
+      pkg.image,
+      1,
+      800,
+      '/src/assets/images/dest_ella_highlands_1796904503809.jpg',
+    ),
+    imageAlt: clampMinStr(pkg.imageAlt, 2, 240, safeName),
+    inclusions: safeNonEmptyList(pkg.inclusions, 12, 160, ['Private chauffeur']),
+    destinationIds: safeDestIds.length > 0 ? safeDestIds : ['sigiriya'],
+    blockedDates: (pkg.blockedDates ?? [])
+      .slice(0, 120)
+      .map((d) => clampStr(d, 20))
+      .filter((d) => d.length > 0),
+    maxGuests: Math.max(1, Math.min(40, Number(pkg.maxGuests) || 12)),
+    active: Boolean(pkg.active),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('tourPackages', id, { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'tourPackages', id), {
-      id,
-      name: safeName,
-      duration: clampMinStr(pkg.duration, 2, 60, '7 Nights'),
-      route: clampMinStr(pkg.route, 2, 200, 'Colombo · Sigiriya · Galle'),
-      guests: clampMinStr(pkg.guests, 2, 60, '2 – 6 Guests'),
-      pricePerGuest: Math.max(0, Math.min(100000, Number(pkg.pricePerGuest) || 0)),
-      summary: clampMinStr(
-        pkg.summary,
-        2,
-        500,
-        'Curated private Sri Lanka sanctuary itinerary.',
-      ),
-      image: clampMinStr(
-        pkg.image,
-        1,
-        800,
-        '/src/assets/images/dest_ella_highlands_1796904503809.jpg',
-      ),
-      imageAlt: clampMinStr(pkg.imageAlt, 2, 240, safeName),
-      inclusions: safeNonEmptyList(pkg.inclusions, 12, 160, ['Private chauffeur']),
-      destinationIds: safeDestIds.length > 0 ? safeDestIds : ['sigiriya'],
-      blockedDates: (pkg.blockedDates ?? [])
-        .slice(0, 120)
-        .map((d) => clampStr(d, 20))
-        .filter((d) => d.length > 0),
-      maxGuests: Math.max(1, Math.min(40, Number(pkg.maxGuests) || 12)),
-      active: Boolean(pkg.active),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1114,6 +1401,10 @@ export async function saveTourPackage(pkg: AdminTourPackage): Promise<void> {
 }
 
 export async function deleteTourPackage(id: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('tourPackages', id);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'tourPackages', id));
   } catch (err) {
@@ -1125,38 +1416,45 @@ export async function saveCityTour(tour: AdminCityTour): Promise<void> {
   const id = sanitizeId(tour.id);
   const safeCity = clampMinStr(tour.city, 2, 80, 'Colombo');
   const safeTitle = clampMinStr(tour.title, 2, 140, 'Private City Circuit');
+  const docData: Record<string, unknown> = {
+    id,
+    city: safeCity,
+    title: safeTitle,
+    duration: clampMinStr(tour.duration, 2, 80, '4 Hours · Private'),
+    pricePerGuestUsd: Math.max(0, Math.min(10000, Number(tour.pricePerGuestUsd) || 0)),
+    privateVehicleAddonUsd: Math.max(
+      0,
+      Math.min(5000, Number(tour.privateVehicleAddonUsd) || 0),
+    ),
+    startTimes: safeNonEmptyList(tour.startTimes, 6, 60, ['09:00 AM']),
+    routeStops: safeNonEmptyList(tour.routeStops, 10, 100, [safeCity]),
+    blockedDates: (tour.blockedDates ?? [])
+      .slice(0, 120)
+      .map((d) => clampStr(d, 20))
+      .filter((d) => d.length > 0),
+    maxGuests: Math.max(1, Math.min(40, Number(tour.maxGuests) || 10)),
+    description: clampMinStr(
+      tour.description,
+      2,
+      500,
+      'Guided private cultural and architectural city circuit.',
+    ),
+    image: clampMinStr(
+      tour.image,
+      1,
+      800,
+      '/src/assets/images/dest_galle_fort_1796904503646.jpg',
+    ),
+    imageAlt: clampMinStr(tour.imageAlt, 2, 240, safeTitle),
+    active: Boolean(tour.active),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('cityTours', id, { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'cityTours', id), {
-      id,
-      city: safeCity,
-      title: safeTitle,
-      duration: clampMinStr(tour.duration, 2, 80, '4 Hours · Private'),
-      pricePerGuestUsd: Math.max(0, Math.min(10000, Number(tour.pricePerGuestUsd) || 0)),
-      privateVehicleAddonUsd: Math.max(
-        0,
-        Math.min(5000, Number(tour.privateVehicleAddonUsd) || 0),
-      ),
-      startTimes: safeNonEmptyList(tour.startTimes, 6, 60, ['09:00 AM']),
-      routeStops: safeNonEmptyList(tour.routeStops, 10, 100, [safeCity]),
-      blockedDates: (tour.blockedDates ?? [])
-        .slice(0, 120)
-        .map((d) => clampStr(d, 20))
-        .filter((d) => d.length > 0),
-      maxGuests: Math.max(1, Math.min(40, Number(tour.maxGuests) || 10)),
-      description: clampMinStr(
-        tour.description,
-        2,
-        500,
-        'Guided private cultural and architectural city circuit.',
-      ),
-      image: clampMinStr(
-        tour.image,
-        1,
-        800,
-        '/src/assets/images/dest_galle_fort_1796904503646.jpg',
-      ),
-      imageAlt: clampMinStr(tour.imageAlt, 2, 240, safeTitle),
-      active: Boolean(tour.active),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1165,6 +1463,10 @@ export async function saveCityTour(tour: AdminCityTour): Promise<void> {
 }
 
 export async function deleteCityTour(id: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('cityTours', id);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'cityTours', id));
   } catch (err) {
@@ -1177,41 +1479,48 @@ export async function saveActivity(act: AdminActivity): Promise<void> {
   const safeTitle = clampMinStr(act.title, 2, 140, 'Private Excursion');
   const safeMinGuests = Math.max(1, Math.min(20, Number(act.minGuests) || 1));
   const safeMaxGuests = Math.max(safeMinGuests, Math.min(40, Number(act.maxGuests) || 6));
+  const docData: Record<string, unknown> = {
+    id,
+    title: safeTitle,
+    category: act.category,
+    region: clampMinStr(act.region, 2, 100, 'Sri Lanka'),
+    destinationId: sanitizeId(act.destinationId || 'yala'),
+    duration: clampMinStr(act.duration, 2, 80, '4 Hours'),
+    pricePerGuestUsd: Math.max(0, Math.min(25000, Number(act.pricePerGuestUsd) || 0)),
+    privateCharterAddonUsd: Math.max(
+      0,
+      Math.min(25000, Number(act.privateCharterAddonUsd) || 0),
+    ),
+    minGuests: safeMinGuests,
+    maxGuests: safeMaxGuests,
+    timeSlots: safeNonEmptyList(act.timeSlots, 6, 60, ['06:00 AM']),
+    blockedDates: (act.blockedDates ?? [])
+      .slice(0, 120)
+      .map((d) => clampStr(d, 20))
+      .filter((d) => d.length > 0),
+    description: clampMinStr(
+      act.description,
+      2,
+      500,
+      'Private wildlife or coastal expedition led by specialists.',
+    ),
+    highlights: safeNonEmptyList(act.highlights, 10, 120, ['Private naturalist']),
+    image: clampMinStr(
+      act.image,
+      1,
+      800,
+      '/src/assets/images/dest_yala_leopard_1796904504124.jpg',
+    ),
+    imageAlt: clampMinStr(act.imageAlt, 2, 240, safeTitle),
+    active: Boolean(act.active),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('activities', id, { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'activities', id), {
-      id,
-      title: safeTitle,
-      category: act.category,
-      region: clampMinStr(act.region, 2, 100, 'Sri Lanka'),
-      destinationId: sanitizeId(act.destinationId || 'yala'),
-      duration: clampMinStr(act.duration, 2, 80, '4 Hours'),
-      pricePerGuestUsd: Math.max(0, Math.min(25000, Number(act.pricePerGuestUsd) || 0)),
-      privateCharterAddonUsd: Math.max(
-        0,
-        Math.min(25000, Number(act.privateCharterAddonUsd) || 0),
-      ),
-      minGuests: safeMinGuests,
-      maxGuests: safeMaxGuests,
-      timeSlots: safeNonEmptyList(act.timeSlots, 6, 60, ['06:00 AM']),
-      blockedDates: (act.blockedDates ?? [])
-        .slice(0, 120)
-        .map((d) => clampStr(d, 20))
-        .filter((d) => d.length > 0),
-      description: clampMinStr(
-        act.description,
-        2,
-        500,
-        'Private wildlife or coastal expedition led by specialists.',
-      ),
-      highlights: safeNonEmptyList(act.highlights, 10, 120, ['Private naturalist']),
-      image: clampMinStr(
-        act.image,
-        1,
-        800,
-        '/src/assets/images/dest_yala_leopard_1796904504124.jpg',
-      ),
-      imageAlt: clampMinStr(act.imageAlt, 2, 240, safeTitle),
-      active: Boolean(act.active),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1220,6 +1529,10 @@ export async function saveActivity(act: AdminActivity): Promise<void> {
 }
 
 export async function deleteActivity(id: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('activities', id);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'activities', id));
   } catch (err) {
@@ -1230,35 +1543,42 @@ export async function deleteActivity(id: string): Promise<void> {
 export async function saveDestination(dest: AdminDestination): Promise<void> {
   const id = sanitizeId(dest.id);
   const safeName = clampMinStr(dest.name, 2, 100, 'Sri Lanka Region');
+  const docData: Record<string, unknown> = {
+    id,
+    name: safeName,
+    region: clampMinStr(dest.region, 2, 100, 'Sri Lanka'),
+    category: dest.category,
+    coordinates: clampMinStr(dest.coordinates, 2, 80, '07.2906° N, 80.6337° E'),
+    elevationOrCoast: clampMinStr(dest.elevationOrCoast, 2, 80, 'Private Sanctuary'),
+    bestSeason: clampMinStr(dest.bestSeason, 2, 80, 'Year-Round'),
+    tagline: clampMinStr(dest.tagline, 2, 200, 'Secluded enclave in Sri Lanka.'),
+    description: clampMinStr(
+      dest.description,
+      2,
+      700,
+      'Handpicked regional sanctuary with private villa access.',
+    ),
+    highlights: safeNonEmptyList(dest.highlights, 10, 140, ['Private curation']),
+    stayStyle: clampMinStr(dest.stayStyle, 2, 140, 'Private architectural villa'),
+    image: clampStr(dest.image, 500),
+    imageAlt: clampMinStr(dest.imageAlt, 2, 240, safeName),
+    svgContourType:
+      dest.svgContourType === 'highlands' || dest.svgContourType === 'ocean'
+        ? dest.svgContourType
+        : 'none',
+    recommendedNights: Math.max(1, Math.min(14, Number(dest.recommendedNights) || 2)),
+    nightlyEstateUsd: Math.max(50, Math.min(20000, Number(dest.nightlyEstateUsd) || 450)),
+    lat: Math.max(5.5, Math.min(10.5, Number(dest.lat) || 7.29)),
+    lng: Math.max(79.4, Math.min(82.2, Number(dest.lng) || 80.63)),
+    active: Boolean(dest.active),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('destinations', id, { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'destinations', id), {
-      id,
-      name: safeName,
-      region: clampMinStr(dest.region, 2, 100, 'Sri Lanka'),
-      category: dest.category,
-      coordinates: clampMinStr(dest.coordinates, 2, 80, '07.2906° N, 80.6337° E'),
-      elevationOrCoast: clampMinStr(dest.elevationOrCoast, 2, 80, 'Private Sanctuary'),
-      bestSeason: clampMinStr(dest.bestSeason, 2, 80, 'Year-Round'),
-      tagline: clampMinStr(dest.tagline, 2, 200, 'Secluded enclave in Sri Lanka.'),
-      description: clampMinStr(
-        dest.description,
-        2,
-        700,
-        'Handpicked regional sanctuary with private villa access.',
-      ),
-      highlights: safeNonEmptyList(dest.highlights, 10, 140, ['Private curation']),
-      stayStyle: clampMinStr(dest.stayStyle, 2, 140, 'Private architectural villa'),
-      image: clampStr(dest.image, 500),
-      imageAlt: clampMinStr(dest.imageAlt, 2, 240, safeName),
-      svgContourType:
-        dest.svgContourType === 'highlands' || dest.svgContourType === 'ocean'
-          ? dest.svgContourType
-          : 'none',
-      recommendedNights: Math.max(1, Math.min(14, Number(dest.recommendedNights) || 2)),
-      nightlyEstateUsd: Math.max(50, Math.min(20000, Number(dest.nightlyEstateUsd) || 450)),
-      lat: Math.max(5.5, Math.min(10.5, Number(dest.lat) || 7.29)),
-      lng: Math.max(79.4, Math.min(82.2, Number(dest.lng) || 80.63)),
-      active: Boolean(dest.active),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1267,6 +1587,10 @@ export async function saveDestination(dest: AdminDestination): Promise<void> {
 }
 
 export async function deleteDestination(id: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('destinations', id);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'destinations', id));
   } catch (err) {
@@ -1275,23 +1599,30 @@ export async function deleteDestination(id: string): Promise<void> {
 }
 
 export async function savePricingSiteConfig(config: CatalogConfig): Promise<void> {
+  const docData: Record<string, unknown> = {
+    configType: 'pricing',
+    roundTripDiscountRate: Math.max(
+      0,
+      Math.min(0.5, Number(config.transfer.roundTripDiscountRate) || 0),
+    ),
+    baseLogisticsPerDayUsd: Math.max(
+      0,
+      Math.min(5000, Number(config.tourBuilder.baseLogisticsPerDayUsd) || 0),
+    ),
+    additionalGuestPerNightUsd: Math.max(
+      0,
+      Math.min(5000, Number(config.tourBuilder.additionalGuestPerNightUsd) || 0),
+    ),
+    accommodationTiers: config.tourBuilder.accommodationTiers.slice(0, 6),
+    transportOptions: config.tourBuilder.transportOptions.slice(0, 6),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('siteConfig', 'pricing', { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'siteConfig', 'pricing'), {
-      configType: 'pricing',
-      roundTripDiscountRate: Math.max(
-        0,
-        Math.min(0.5, Number(config.transfer.roundTripDiscountRate) || 0),
-      ),
-      baseLogisticsPerDayUsd: Math.max(
-        0,
-        Math.min(5000, Number(config.tourBuilder.baseLogisticsPerDayUsd) || 0),
-      ),
-      additionalGuestPerNightUsd: Math.max(
-        0,
-        Math.min(5000, Number(config.tourBuilder.additionalGuestPerNightUsd) || 0),
-      ),
-      accommodationTiers: config.tourBuilder.accommodationTiers.slice(0, 6),
-      transportOptions: config.tourBuilder.transportOptions.slice(0, 6),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1300,43 +1631,50 @@ export async function savePricingSiteConfig(config: CatalogConfig): Promise<void
 }
 
 export async function saveContentSiteConfig(content: SiteContentConfig): Promise<void> {
+  const docData: Record<string, unknown> = {
+    configType: 'content',
+    heroEyebrow: clampMinStr(content.heroEyebrow, 2, 120, DEFAULT_SITE_CONTENT.heroEyebrow),
+    heroTitle: clampMinStr(content.heroTitle, 2, 180, DEFAULT_SITE_CONTENT.heroTitle),
+    heroSubtitle: clampMinStr(content.heroSubtitle, 2, 400, DEFAULT_SITE_CONTENT.heroSubtitle),
+    aboutTitle: clampMinStr(content.aboutTitle, 2, 180, DEFAULT_SITE_CONTENT.aboutTitle),
+    aboutSubtitle: clampMinStr(content.aboutSubtitle, 2, 500, DEFAULT_SITE_CONTENT.aboutSubtitle),
+    conciergeEmail: clampStr(content.conciergeEmail, 140),
+    conciergePhone: clampStr(content.conciergePhone, 60),
+    conciergeWhatsapp: clampStr(content.conciergeWhatsapp, 60),
+    officeAddress: clampStr(content.officeAddress, 200),
+    brandLogoUrl: clampStr(
+      content.brandLogoUrl || DEFAULT_BRAND_LOGO,
+      1000,
+      DEFAULT_BRAND_LOGO,
+    ),
+    activeOccasionId: clampStr(
+      content.activeOccasionId || content.seasonalMode || 'default',
+      100,
+      'default',
+    ),
+    occasionDisplayMode:
+      content.occasionDisplayMode === 'subtle' ? 'subtle' : 'full',
+    seasonalMode: clampStr(
+      content.activeOccasionId || content.seasonalMode || 'default',
+      100,
+      'default',
+    ),
+    seasonalModeEnabled: content.seasonalModeEnabled !== false,
+    seasonalAutoSchedule: Boolean(content.seasonalAutoSchedule),
+    seasonalEffectsEnabled: content.seasonalEffectsEnabled !== false,
+    seasonalSpotlightEnabled: content.seasonalSpotlightEnabled !== false,
+    seasonalBannerText: clampStr(content.seasonalBannerText, 200, ''),
+    googleReviewsUrl: clampStr(content.googleReviewsUrl, 500, ''),
+    googlePlaceId: clampStr(content.googlePlaceId, 140, ''),
+    tripadvisorReviewsUrl: clampStr(content.tripadvisorReviewsUrl, 500, ''),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('siteConfig', 'content', { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'siteConfig', 'content'), {
-      configType: 'content',
-      heroEyebrow: clampMinStr(content.heroEyebrow, 2, 120, DEFAULT_SITE_CONTENT.heroEyebrow),
-      heroTitle: clampMinStr(content.heroTitle, 2, 180, DEFAULT_SITE_CONTENT.heroTitle),
-      heroSubtitle: clampMinStr(content.heroSubtitle, 2, 400, DEFAULT_SITE_CONTENT.heroSubtitle),
-      aboutTitle: clampMinStr(content.aboutTitle, 2, 180, DEFAULT_SITE_CONTENT.aboutTitle),
-      aboutSubtitle: clampMinStr(content.aboutSubtitle, 2, 500, DEFAULT_SITE_CONTENT.aboutSubtitle),
-      conciergeEmail: clampStr(content.conciergeEmail, 140),
-      conciergePhone: clampStr(content.conciergePhone, 60),
-      conciergeWhatsapp: clampStr(content.conciergeWhatsapp, 60),
-      officeAddress: clampStr(content.officeAddress, 200),
-      brandLogoUrl: clampStr(
-        content.brandLogoUrl || DEFAULT_BRAND_LOGO,
-        1000,
-        DEFAULT_BRAND_LOGO,
-      ),
-      activeOccasionId: clampStr(
-        content.activeOccasionId || content.seasonalMode || 'default',
-        100,
-        'default',
-      ),
-      occasionDisplayMode:
-        content.occasionDisplayMode === 'subtle' ? 'subtle' : 'full',
-      seasonalMode: clampStr(
-        content.activeOccasionId || content.seasonalMode || 'default',
-        100,
-        'default',
-      ),
-      seasonalModeEnabled: content.seasonalModeEnabled !== false,
-      seasonalAutoSchedule: Boolean(content.seasonalAutoSchedule),
-      seasonalEffectsEnabled: content.seasonalEffectsEnabled !== false,
-      seasonalSpotlightEnabled: content.seasonalSpotlightEnabled !== false,
-      seasonalBannerText: clampStr(content.seasonalBannerText, 200, ''),
-      googleReviewsUrl: clampStr(content.googleReviewsUrl, 500, ''),
-      googlePlaceId: clampStr(content.googlePlaceId, 140, ''),
-      tripadvisorReviewsUrl: clampStr(content.tripadvisorReviewsUrl, 500, ''),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1345,19 +1683,26 @@ export async function saveContentSiteConfig(content: SiteContentConfig): Promise
 }
 
 export async function saveSeoSiteConfig(seo: SiteSeoConfig): Promise<void> {
+  const docData: Record<string, unknown> = {
+    configType: 'seo',
+    seoTitle: clampStr(seo.seoTitle, 160),
+    seoDescription: clampStr(seo.seoDescription, 360),
+    canonicalBaseUrl: clampStr(seo.canonicalBaseUrl, 300),
+    ogImageUrl: clampStr(seo.ogImageUrl, 1000),
+    keywords: clampStr(seo.keywords, 400),
+    googleAnalyticsId: clampStr(seo.googleAnalyticsId, 60),
+    googleSearchConsoleMeta: clampStr(seo.googleSearchConsoleMeta, 160),
+    businessName: clampStr(seo.businessName, 120),
+    businessLegalName: clampStr(seo.businessLegalName, 160),
+    businessCountry: clampStr(seo.businessCountry, 80),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('siteConfig', 'seo', { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'siteConfig', 'seo'), {
-      configType: 'seo',
-      seoTitle: clampStr(seo.seoTitle, 160),
-      seoDescription: clampStr(seo.seoDescription, 360),
-      canonicalBaseUrl: clampStr(seo.canonicalBaseUrl, 300),
-      ogImageUrl: clampStr(seo.ogImageUrl, 1000),
-      keywords: clampStr(seo.keywords, 400),
-      googleAnalyticsId: clampStr(seo.googleAnalyticsId, 60),
-      googleSearchConsoleMeta: clampStr(seo.googleSearchConsoleMeta, 160),
-      businessName: clampStr(seo.businessName, 120),
-      businessLegalName: clampStr(seo.businessLegalName, 160),
-      businessCountry: clampStr(seo.businessCountry, 80),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1366,17 +1711,24 @@ export async function saveSeoSiteConfig(seo: SiteSeoConfig): Promise<void> {
 }
 
 export async function savePoliciesSiteConfig(policies: SitePoliciesConfig): Promise<void> {
+  const docData: Record<string, unknown> = {
+    configType: 'policies',
+    privacyPolicy: clampStr(policies.privacyPolicy, 12000),
+    termsConditions: clampStr(policies.termsConditions, 12000),
+    bookingPolicy: clampStr(policies.bookingPolicy, 12000),
+    cancellationPolicy: clampStr(policies.cancellationPolicy, 12000),
+    refundPolicy: clampStr(policies.refundPolicy, 12000),
+    paymentPolicy: clampStr(policies.paymentPolicy, 12000),
+    cookiePolicy: clampStr(policies.cookiePolicy, 12000),
+    policyUpdatedLabel: clampStr(policies.policyUpdatedLabel, 80),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('siteConfig', 'policies', { ...docData, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await setDoc(doc(db, 'siteConfig', 'policies'), {
-      configType: 'policies',
-      privacyPolicy: clampStr(policies.privacyPolicy, 12000),
-      termsConditions: clampStr(policies.termsConditions, 12000),
-      bookingPolicy: clampStr(policies.bookingPolicy, 12000),
-      cancellationPolicy: clampStr(policies.cancellationPolicy, 12000),
-      refundPolicy: clampStr(policies.refundPolicy, 12000),
-      paymentPolicy: clampStr(policies.paymentPolicy, 12000),
-      cookiePolicy: clampStr(policies.cookiePolicy, 12000),
-      policyUpdatedLabel: clampStr(policies.policyUpdatedLabel, 80),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1388,6 +1740,40 @@ export async function savePoliciesSiteConfig(policies: SitePoliciesConfig): Prom
 // Special Occasion Studio Persistence (Drafts, Publish, Custom Themes, Restore)
 // ---------------------------------------------------------------------------
 export async function fetchAllOccasionThemesAdmin(): Promise<OccasionThemeStudioRecord[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    const rawList = localListDocs<{
+      id: string;
+      name: string;
+      category: SpecialOccasionTheme['category'];
+      isCustom: boolean;
+      published: boolean;
+      hasUnpublishedChanges: boolean;
+      publishedJson: string;
+      draftJson: string;
+      createdAt?: unknown;
+      updatedAt?: unknown;
+    }>('specialOccasionThemes');
+    const list: OccasionThemeStudioRecord[] = [];
+    for (const raw of rawList) {
+      try {
+        list.push({
+          id: raw.id,
+          name: raw.name,
+          category: raw.category,
+          isCustom: Boolean(raw.isCustom),
+          published: Boolean(raw.published),
+          hasUnpublishedChanges: Boolean(raw.hasUnpublishedChanges),
+          publishedTheme: JSON.parse(raw.publishedJson) as SpecialOccasionTheme,
+          draftTheme: JSON.parse(raw.draftJson) as SpecialOccasionTheme,
+          createdAt: raw.createdAt,
+          updatedAt: raw.updatedAt,
+        });
+      } catch {
+        // Ignore corrupted local theme entry
+      }
+    }
+    return list;
+  }
   try {
     const snap = await getDocs(
       query(collection(db, 'specialOccasionThemes'), limit(100)),
@@ -1442,9 +1828,41 @@ export async function saveOccasionThemeStudio(
     published: opts.publishNow ? true : Boolean(theme.published),
     hasUnpublishedChanges: !opts.publishNow,
   };
+  const draftJson = JSON.stringify(cleanTheme).slice(0, 23800);
+  const safeThemeName = clampMinStr(cleanTheme.name, 2, 120, 'Custom Occasion');
+
+  if (FIREBASE_AUTH_ONLY) {
+    const prev = localGetDoc<{ publishedJson?: string; published?: boolean; createdAt?: string }>(
+      'specialOccasionThemes',
+      id,
+    );
+    let publishedJson = draftJson;
+    let isPublished = opts.publishNow;
+    if (!opts.publishNow && prev?.publishedJson) {
+      publishedJson = prev.publishedJson;
+      isPublished = Boolean(prev.published);
+    } else if (!opts.publishNow && id in BUILTIN_OCCASION_THEMES) {
+      const base = BUILTIN_OCCASION_THEMES[id as keyof typeof BUILTIN_OCCASION_THEMES];
+      publishedJson = JSON.stringify(base).slice(0, 23800);
+    }
+    const nowIso = new Date().toISOString();
+    localSetDoc('specialOccasionThemes', id, {
+      id,
+      name: safeThemeName,
+      category: cleanTheme.category,
+      isCustom: Boolean(cleanTheme.isCustom || !(id in BUILTIN_OCCASION_THEMES)),
+      published: isPublished,
+      hasUnpublishedChanges: !opts.publishNow,
+      publishedJson,
+      draftJson,
+      createdAt: prev?.createdAt || nowIso,
+      updatedAt: nowIso,
+    });
+    return;
+  }
+
   const docRef = doc(db, 'specialOccasionThemes', id);
   const existing = await getDoc(docRef);
-  const draftJson = JSON.stringify(cleanTheme).slice(0, 23800);
 
   let publishedJson = draftJson;
   let isPublished = opts.publishNow;
@@ -1458,7 +1876,6 @@ export async function saveOccasionThemeStudio(
   }
 
   try {
-    const safeThemeName = clampMinStr(cleanTheme.name, 2, 120, 'Custom Occasion');
     if (existing.exists()) {
       await updateDoc(docRef, {
         name: safeThemeName,
@@ -1490,6 +1907,29 @@ export async function saveOccasionThemeStudio(
 
 export async function publishOccasionThemeById(themeId: string): Promise<void> {
   const id = sanitizeId(themeId);
+  if (FIREBASE_AUTH_ONLY) {
+    const raw = localGetDoc<{ draftJson?: string }>('specialOccasionThemes', id);
+    if (!raw) return;
+    let nextJson = raw.draftJson || '{}';
+    try {
+      if (raw.draftJson) {
+        const parsed = JSON.parse(raw.draftJson) as SpecialOccasionTheme;
+        parsed.published = true;
+        parsed.hasUnpublishedChanges = false;
+        nextJson = JSON.stringify(parsed).slice(0, 23800);
+      }
+    } catch {
+      // Keep draft JSON as-is
+    }
+    localUpdateDoc('specialOccasionThemes', id, {
+      published: true,
+      hasUnpublishedChanges: false,
+      publishedJson: nextJson,
+      draftJson: nextJson,
+      updatedAt: new Date().toISOString(),
+    });
+    return;
+  }
   const docRef = doc(db, 'specialOccasionThemes', id);
   const existing = await getDoc(docRef);
   if (!existing.exists()) return;
@@ -1519,6 +1959,10 @@ export async function publishOccasionThemeById(themeId: string): Promise<void> {
 }
 
 export async function deleteOccasionThemeAdmin(themeId: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('specialOccasionThemes', themeId);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'specialOccasionThemes', themeId));
   } catch (err) {
@@ -1560,17 +2004,30 @@ export async function saveMediaAsset(
 ): Promise<void> {
   const id = sanitizeId(asset.id);
   const safeTitle = clampMinStr(asset.title, 2, 120, 'Media Asset');
+  const docData: Record<string, unknown> = {
+    id,
+    title: safeTitle,
+    category: asset.category,
+    url: clampMinStr(asset.url, 5, 1000, DEFAULT_BRAND_LOGO),
+    storagePath: clampStr(asset.storagePath, 350),
+    altText: clampMinStr(asset.altText, 2, 240, safeTitle),
+    mimeType: clampMinStr(asset.mimeType, 3, 80, 'image/jpeg'),
+    sizeBytes: Math.max(0, Math.min(52428800, Number(asset.sizeBytes) || 0)),
+    uploadedBy: clampMinStr(asset.uploadedBy, 2, 128, 'admin'),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    const nowIso = new Date().toISOString();
+    localSetDoc('mediaAssets', id, {
+      ...docData,
+      url: (asset.url || DEFAULT_BRAND_LOGO).trim(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    return;
+  }
   try {
     await setDoc(doc(db, 'mediaAssets', id), {
-      id,
-      title: safeTitle,
-      category: asset.category,
-      url: clampMinStr(asset.url, 5, 1000, DEFAULT_BRAND_LOGO),
-      storagePath: clampStr(asset.storagePath, 350),
-      altText: clampMinStr(asset.altText, 2, 240, safeTitle),
-      mimeType: clampMinStr(asset.mimeType, 3, 80, 'image/jpeg'),
-      sizeBytes: Math.max(0, Math.min(52428800, Number(asset.sizeBytes) || 0)),
-      uploadedBy: clampMinStr(asset.uploadedBy, 2, 128, 'admin'),
+      ...docData,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -1583,32 +2040,45 @@ export async function updateMediaAsset(
   id: string,
   updates: Partial<Pick<MediaAssetRecord, 'title' | 'category' | 'url' | 'storagePath' | 'altText' | 'mimeType' | 'sizeBytes'>>,
 ): Promise<void> {
+  const payload: Record<string, unknown> = {};
+  if (updates.title !== undefined) {
+    payload.title = clampMinStr(updates.title, 2, 120, 'Media Asset');
+  }
+  if (updates.category !== undefined) payload.category = updates.category;
+  if (updates.url !== undefined) {
+    payload.url = FIREBASE_AUTH_ONLY
+      ? updates.url.trim() || DEFAULT_BRAND_LOGO
+      : clampMinStr(updates.url, 5, 1000, DEFAULT_BRAND_LOGO);
+  }
+  if (updates.storagePath !== undefined) payload.storagePath = clampStr(updates.storagePath, 350);
+  if (updates.altText !== undefined) {
+    payload.altText = clampMinStr(updates.altText, 2, 240, 'ISLE OF CEYLON asset');
+  }
+  if (updates.mimeType !== undefined) {
+    payload.mimeType = clampMinStr(updates.mimeType, 3, 80, 'image/jpeg');
+  }
+  if (updates.sizeBytes !== undefined) {
+    payload.sizeBytes = Math.max(0, Math.min(52428800, Number(updates.sizeBytes) || 0));
+  }
+  if (FIREBASE_AUTH_ONLY) {
+    localUpdateDoc('mediaAssets', id, { ...payload, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
-    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
-    if (updates.title !== undefined) {
-      payload.title = clampMinStr(updates.title, 2, 120, 'Media Asset');
-    }
-    if (updates.category !== undefined) payload.category = updates.category;
-    if (updates.url !== undefined) {
-      payload.url = clampMinStr(updates.url, 5, 1000, DEFAULT_BRAND_LOGO);
-    }
-    if (updates.storagePath !== undefined) payload.storagePath = clampStr(updates.storagePath, 350);
-    if (updates.altText !== undefined) {
-      payload.altText = clampMinStr(updates.altText, 2, 240, 'ISLE OF CEYLON asset');
-    }
-    if (updates.mimeType !== undefined) {
-      payload.mimeType = clampMinStr(updates.mimeType, 3, 80, 'image/jpeg');
-    }
-    if (updates.sizeBytes !== undefined) {
-      payload.sizeBytes = Math.max(0, Math.min(52428800, Number(updates.sizeBytes) || 0));
-    }
-    await updateDoc(doc(db, 'mediaAssets', id), payload);
+    await updateDoc(doc(db, 'mediaAssets', id), {
+      ...payload,
+      updatedAt: serverTimestamp(),
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `mediaAssets/${id}`);
   }
 }
 
 export async function deleteMediaAsset(id: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('mediaAssets', id);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'mediaAssets', id));
   } catch (err) {
@@ -1691,6 +2161,48 @@ export async function updateBookingAdmin(
       payload.notificationLogs = updates.notificationLogs.slice(-30);
     }
 
+    if (FIREBASE_AUTH_ONLY) {
+      const nowIso = new Date().toISOString();
+      localUpdateDoc('bookings', bookingId, { ...payload, updatedAt: nowIso });
+      if (updates.referenceCode) {
+        const cleanRef = updates.referenceCode
+          .trim()
+          .replace(/[^a-zA-Z0-9_-]/g, '')
+          .toUpperCase();
+        if (cleanRef && localGetDoc('bookingPublicStatus', cleanRef)) {
+          const trackerUpdates: Record<string, unknown> = {
+            status: updates.status,
+            updatedAt: nowIso,
+          };
+          if (updates.totalUsd !== undefined) {
+            trackerUpdates.totalUsd = safeFiniteInt(updates.totalUsd, 0, 0, 500000);
+          }
+          if (updates.currencyCode !== undefined) {
+            trackerUpdates.currencyCode = updates.currencyCode;
+          }
+          if (updates.paymentStatus !== undefined) {
+            trackerUpdates.paymentStatus = updates.paymentStatus;
+          }
+          if (updates.amountPaidUsd !== undefined) {
+            trackerUpdates.amountPaidUsd = safeFiniteInt(updates.amountPaidUsd, 0, 0, 500000);
+          }
+          if (updates.assignedDriverName !== undefined) {
+            const firstPart = updates.assignedDriverName.trim().split(/\s+/)[0] || '';
+            const vehiclePart = updates.assignedVehiclePlate?.trim() || '';
+            trackerUpdates.assignedDriverLabel = clampStr(
+              [firstPart, vehiclePart].filter(Boolean).join(' · '),
+              100,
+            );
+          }
+          if (updates.statusHistory !== undefined) {
+            trackerUpdates.statusHistory = updates.statusHistory.slice(-25);
+          }
+          localUpdateDoc('bookingPublicStatus', cleanRef, trackerUpdates);
+        }
+      }
+      return;
+    }
+
     await updateDoc(doc(db, 'bookings', bookingId), payload);
 
     // Sync public PII-free tracker if present
@@ -1740,6 +2252,10 @@ export async function updateBookingAdmin(
 }
 
 export async function deleteBookingAdmin(bookingId: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('bookings', bookingId);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'bookings', bookingId));
   } catch (err) {
@@ -1748,6 +2264,9 @@ export async function deleteBookingAdmin(bookingId: string): Promise<void> {
 }
 
 export async function fetchBookingRequestsAdmin(): Promise<BookingRequestDoc[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<BookingRequestDoc>('bookingRequests', true);
+  }
   try {
     const snap = await getDocs(
       query(collection(db, 'bookingRequests'), orderBy('createdAt', 'desc'), limit(80)),
@@ -1762,6 +2281,14 @@ export async function updateBookingRequestAdmin(
   reqId: string,
   updates: { status: BookingRequestDoc['status']; adminNote?: string },
 ): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localUpdateDoc('bookingRequests', reqId, {
+      status: updates.status,
+      adminNote: clampStr(updates.adminNote, 400),
+      updatedAt: new Date().toISOString(),
+    });
+    return;
+  }
   try {
     await updateDoc(doc(db, 'bookingRequests', reqId), {
       status: updates.status,
@@ -1774,6 +2301,9 @@ export async function updateBookingRequestAdmin(
 }
 
 export async function fetchAdminActivityLogs(maxItems = 80): Promise<AdminActivityLogRecord[]> {
+  if (FIREBASE_AUTH_ONLY) {
+    return localListDocs<AdminActivityLogRecord>('adminLogs', true).slice(0, maxItems);
+  }
   try {
     const snap = await getDocs(
       query(collection(db, 'adminLogs'), orderBy('createdAt', 'desc'), limit(maxItems)),
@@ -1792,6 +2322,18 @@ export async function logAdminActivity(input: {
   summary: string;
 }): Promise<void> {
   const id = sanitizeId(`log-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('adminLogs', id, {
+      id,
+      actorUid: clampStr(input.actorUid, 128, 'admin'),
+      actorEmail: clampStr(input.actorEmail, 160, 'admin@isleofceylon.lk'),
+      action: clampStr(input.action, 80, 'admin_action'),
+      targetId: clampStr(input.targetId, 120),
+      summary: clampStr(input.summary, 400, 'Admin action recorded'),
+      createdAt: new Date().toISOString(),
+    });
+    return;
+  }
   try {
     await setDoc(doc(db, 'adminLogs', id), {
       id,
@@ -1809,9 +2351,31 @@ export async function logAdminActivity(input: {
 
 export async function saveCustomerAdmin(customer: CustomerRecord): Promise<void> {
   const id = sanitizeId(customer.id);
-  const existing = await getDoc(doc(db, 'customers', id));
   const safeName = clampMinStr(customer.fullName, 2, 120, 'Guest Traveler');
   const safeEmail = clampMinStr(customer.email, 5, 160, 'guest@example.com');
+  if (FIREBASE_AUTH_ONLY) {
+    const existing = localGetDoc<{ createdAt?: string }>('customers', id);
+    const nowIso = new Date().toISOString();
+    localSetDoc('customers', id, {
+      id,
+      fullName: safeName,
+      email: safeEmail,
+      phone: clampStr(customer.phone, 40),
+      country: clampStr(customer.country, 80),
+      preferredCurrency: customer.preferredCurrency,
+      vipTier: customer.vipTier,
+      bookingsCount: Math.max(0, Math.min(1000, Number(customer.bookingsCount) || 0)),
+      lifetimeValueUsd: Math.max(
+        0,
+        Math.min(5000000, Number(customer.lifetimeValueUsd) || 0),
+      ),
+      notes: clampStr(customer.notes, 600),
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    });
+    return;
+  }
+  const existing = await getDoc(doc(db, 'customers', id));
   try {
     if (existing.exists()) {
       await updateDoc(doc(db, 'customers', id), {
@@ -1854,6 +2418,10 @@ export async function saveCustomerAdmin(customer: CustomerRecord): Promise<void>
 }
 
 export async function deleteCustomerAdmin(customerId: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('customers', customerId);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'customers', customerId));
   } catch (err) {
@@ -1864,19 +2432,29 @@ export async function deleteCustomerAdmin(customerId: string): Promise<void> {
 export async function saveAdminOperationalSettings(
   settings: AdminOperationalSettings,
 ): Promise<void> {
+  const docData: Record<string, unknown> = {
+    id: 'operations',
+    defaultCurrency: settings.defaultCurrency,
+    exchangeMarkupPercent: Math.max(
+      0,
+      Math.min(25, Number(settings.exchangeMarkupPercent) || 0),
+    ),
+    emailNotificationsEnabled: Boolean(settings.emailNotificationsEnabled),
+    alertRecipientEmail: clampStr(settings.alertRecipientEmail, 160),
+    whatsappNotificationsEnabled: Boolean(settings.whatsappNotificationsEnabled),
+    whatsappBusinessNumber: clampStr(settings.whatsappBusinessNumber, 40),
+    autoReplyTemplate: clampStr(settings.autoReplyTemplate, 500),
+  };
+  if (FIREBASE_AUTH_ONLY) {
+    localSetDoc('adminSettings', 'operations', {
+      ...docData,
+      updatedAt: new Date().toISOString(),
+    });
+    return;
+  }
   try {
     await setDoc(doc(db, 'adminSettings', 'operations'), {
-      id: 'operations',
-      defaultCurrency: settings.defaultCurrency,
-      exchangeMarkupPercent: Math.max(
-        0,
-        Math.min(25, Number(settings.exchangeMarkupPercent) || 0),
-      ),
-      emailNotificationsEnabled: Boolean(settings.emailNotificationsEnabled),
-      alertRecipientEmail: clampStr(settings.alertRecipientEmail, 160),
-      whatsappNotificationsEnabled: Boolean(settings.whatsappNotificationsEnabled),
-      whatsappBusinessNumber: clampStr(settings.whatsappBusinessNumber, 40),
-      autoReplyTemplate: clampStr(settings.autoReplyTemplate, 500),
+      ...docData,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1886,9 +2464,23 @@ export async function saveAdminOperationalSettings(
 
 export async function saveAdminTeamMember(member: AdminProfile): Promise<void> {
   const uid = member.uid.trim();
-  const existing = await getDoc(doc(db, 'admins', uid));
   const safeDisplayName = clampMinStr(member.displayName, 2, 100, 'Concierge Admin');
   const safeEmail = clampMinStr(member.email, 5, 160, 'admin@isleofceylon.lk');
+  if (FIREBASE_AUTH_ONLY) {
+    const existing = localGetDoc<{ createdAt?: string }>('admins', uid);
+    const nowIso = new Date().toISOString();
+    localSetDoc('admins', uid, {
+      uid,
+      email: safeEmail,
+      displayName: safeDisplayName,
+      role: member.role,
+      status: member.status,
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    });
+    return;
+  }
+  const existing = await getDoc(doc(db, 'admins', uid));
   try {
     if (existing.exists()) {
       await updateDoc(doc(db, 'admins', uid), {
@@ -1914,6 +2506,10 @@ export async function saveAdminTeamMember(member: AdminProfile): Promise<void> {
 }
 
 export async function removeAdminTeamMember(uid: string): Promise<void> {
+  if (FIREBASE_AUTH_ONLY) {
+    localDeleteDoc('admins', uid);
+    return;
+  }
   try {
     await deleteDoc(doc(db, 'admins', uid));
   } catch (err) {

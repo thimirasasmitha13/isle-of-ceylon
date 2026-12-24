@@ -232,6 +232,91 @@ function RouteMetricsCalculator({
   return null;
 }
 
+interface LocalLocationSuggestion {
+  id: string;
+  title: string;
+  subtitle: string;
+  lat: number;
+  lng: number;
+  isAirport?: boolean;
+}
+
+function buildLocalLocationCatalog(
+  hubs: Array<{
+    id: string;
+    label: string;
+    shortName: string;
+    type: string;
+    lat: number;
+    lng: number;
+  }>,
+  destinations: Array<{
+    id: string;
+    name: string;
+    region: string;
+    category: string;
+  }>,
+  destinationPricing: Record<string, { lat: number; lng: number }>,
+): LocalLocationSuggestion[] {
+  const list: LocalLocationSuggestion[] = hubs.map((h) => ({
+    id: `hub-${h.id}`,
+    title: h.shortName,
+    subtitle: h.label,
+    lat: h.lat,
+    lng: h.lng,
+    isAirport: h.type === 'airport',
+  }));
+
+  for (const dest of destinations) {
+    const exists = list.some(
+      (item) => item.title.toLowerCase() === dest.name.toLowerCase(),
+    );
+    if (exists) continue;
+    const coords = destinationPricing[dest.id];
+    if (!coords) continue;
+    list.push({
+      id: `dest-${dest.id}`,
+      title: dest.name,
+      subtitle: `${dest.name}, ${dest.region} · ${dest.category}`,
+      lat: coords.lat,
+      lng: coords.lng,
+      isAirport: false,
+    });
+  }
+
+  return list;
+}
+
+function matchLocalSuggestions(
+  catalogItems: LocalLocationSuggestion[],
+  query: string,
+): LocalLocationSuggestion[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return catalogItems.slice(0, 8);
+  return catalogItems
+    .filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q),
+    )
+    .slice(0, 10);
+}
+
+function buildCustomPointFromText(
+  text: string,
+  fallbackCoords?: { lat: number; lng: number },
+): TransferPoint {
+  const cleaned = text.trim();
+  const isAirport = cleaned.toLowerCase().includes('airport') || /\b(cmb|hri)\b/i.test(cleaned);
+  return {
+    label: cleaned,
+    shortName: cleaned.split(',')[0].slice(0, 32),
+    lat: fallbackCoords?.lat ?? 6.9271,
+    lng: fallbackCoords?.lng ?? 79.8612,
+    isAirport,
+  };
+}
+
 function GooglePlaceSearchInner({
   id,
   label,
@@ -239,6 +324,7 @@ function GooglePlaceSearchInner({
   value,
   onChangeText,
   onSelectPoint,
+  localItems,
 }: {
   id: string;
   label: string;
@@ -246,6 +332,7 @@ function GooglePlaceSearchInner({
   value?: string;
   onChangeText?: (text: string) => void;
   onSelectPoint: (pt: TransferPoint) => void;
+  localItems: LocalLocationSuggestion[];
 }) {
   const placesLib = useMapsLibrary('places');
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -257,6 +344,11 @@ function GooglePlaceSearchInner({
 
   const { suggestions, isLoading, error, retry, resetSession } =
     useAutocompleteSuggestions(query, ['lk']);
+
+  const localMatches = useMemo(
+    () => matchLocalSuggestions(localItems, query),
+    [localItems, query],
+  );
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -283,6 +375,20 @@ function GooglePlaceSearchInner({
     }
   };
 
+  const applySelectedPoint = useCallback(
+    (pt: TransferPoint, displayValue: string) => {
+      onSelectPoint(pt);
+      if (isControlled) {
+        onChangeText?.(displayValue);
+      } else {
+        setInternalQuery('');
+      }
+      setOpen(false);
+      resetSession();
+    },
+    [onSelectPoint, isControlled, onChangeText, resetSession],
+  );
+
   const handleSelectSuggestion = useCallback(
     async (suggestion: google.maps.places.AutocompleteSuggestion) => {
       if (!placesLib || !suggestion.placePrediction) return;
@@ -299,28 +405,26 @@ function GooglePlaceSearchInner({
             suggestion.placePrediction.text.text ||
             'Custom Sri Lanka Location';
           const formatted = place.formattedAddress || title;
-          onSelectPoint({
-            label: formatted,
-            shortName: title.split(',')[0],
-            lat,
-            lng,
-            isAirport: title.toLowerCase().includes('airport'),
-          });
-          if (isControlled) {
-            onChangeText?.(title);
-          } else {
-            setInternalQuery('');
-          }
-          setOpen(false);
-          resetSession();
+          applySelectedPoint(
+            {
+              label: formatted,
+              shortName: title.split(',')[0],
+              lat,
+              lng,
+              isAirport: title.toLowerCase().includes('airport'),
+            },
+            title,
+          );
         }
       } catch (err: unknown) {
         notifyIfQuotaError(err);
         console.error('Place fetchFields halted:', err);
       }
     },
-    [placesLib, onSelectPoint, resetSession, isControlled, onChangeText],
+    [placesLib, applySelectedPoint],
   );
+
+  const showFallbackCatalog = !placesLib || Boolean(error) || (!isLoading && suggestions.length === 0);
 
   return (
     <div ref={containerRef} className="relative">
@@ -342,6 +446,26 @@ function GooglePlaceSearchInner({
             updateQuery(e.target.value);
             setOpen(true);
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && query.trim().length >= 2) {
+              e.preventDefault();
+              if (localMatches.length > 0 && showFallbackCatalog) {
+                const top = localMatches[0];
+                applySelectedPoint(
+                  {
+                    label: top.subtitle,
+                    shortName: top.title,
+                    lat: top.lat,
+                    lng: top.lng,
+                    isAirport: top.isAirport,
+                  },
+                  top.subtitle,
+                );
+              } else {
+                applySelectedPoint(buildCustomPointFromText(query), query.trim());
+              }
+            }
+          }}
           placeholder={placeholder}
           className="w-full rounded-xl border border-white/15 bg-[#040B1A]/80 py-2.5 pr-9 pl-10 text-sm text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
         />
@@ -360,27 +484,22 @@ function GooglePlaceSearchInner({
         )}
       </div>
 
-      {open && query.trim().length >= 2 && (
-        <div className="glass-panel absolute right-0 left-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-white/15 bg-[#06122B] p-1.5 shadow-2xl">
-          {isLoading && (
+      {open && (query.trim().length >= 1 || localMatches.length > 0) && (
+        <div className="glass-panel absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-white/15 bg-[#06122B] p-1.5 shadow-2xl">
+          {query.trim().length >= 2 && isLoading && (
             <p className="px-3 py-2 text-xs text-slate-300">Searching Google Maps places...</p>
           )}
-          {error && (
-            <div className="flex items-center justify-between px-3 py-2 text-xs text-red-200">
-              <span>Google location search unavailable.</span>
+          {query.trim().length >= 2 && error && (
+            <div className="flex items-center justify-between border-b border-white/10 px-3 py-2 text-[11px] text-amber-200">
+              <span>Live Google search unavailable — showing quick Sri Lanka locations.</span>
               <button
                 type="button"
                 onClick={retry}
-                className="font-medium text-blue-300 underline cursor-pointer"
+                className="font-medium text-blue-300 underline cursor-pointer shrink-0 ml-2"
               >
                 Retry
               </button>
             </div>
-          )}
-          {!isLoading && !error && suggestions.length === 0 && (
-            <p className="px-3 py-2 text-xs text-slate-400">
-              No matching locations found in Sri Lanka.
-            </p>
           )}
           {suggestions.map((suggestion) => {
             const pred = suggestion.placePrediction;
@@ -396,6 +515,39 @@ function GooglePlaceSearchInner({
               </button>
             );
           })}
+          {showFallbackCatalog &&
+            localMatches.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() =>
+                  applySelectedPoint(
+                    {
+                      label: item.subtitle,
+                      shortName: item.title,
+                      lat: item.lat,
+                      lng: item.lng,
+                      isAirport: item.isAirport,
+                    },
+                    item.subtitle,
+                  )
+                }
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-200 transition-colors hover:bg-blue-600/30 hover:text-white cursor-pointer"
+              >
+                <span className="truncate font-medium text-white">{item.title}</span>
+                <span className="truncate text-[11px] text-slate-400">{item.subtitle}</span>
+              </button>
+            ))}
+          {query.trim().length >= 2 && (
+            <button
+              type="button"
+              onClick={() => applySelectedPoint(buildCustomPointFromText(query), query.trim())}
+              className="mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-white/10 px-3 py-2 text-left text-xs font-medium text-blue-200 hover:bg-blue-600/25 cursor-pointer"
+            >
+              <Navigation className="h-3.5 w-3.5 shrink-0 text-blue-300" aria-hidden="true" />
+              <span>Use “{query.trim()}”</span>
+            </button>
+          )}
           {!isLoading && !error && suggestions.length > 0 && (
             <p className="px-3 pt-1.5 pb-1 text-right text-[10px] text-slate-400">
               Powered by Google
@@ -407,9 +559,174 @@ function GooglePlaceSearchInner({
   );
 }
 
+function LocalPlaceSearchInput({
+  id,
+  label,
+  placeholder,
+  value,
+  onChangeText,
+  onSelectPoint,
+  localItems,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  value?: string;
+  onChangeText?: (text: string) => void;
+  onSelectPoint: (pt: TransferPoint) => void;
+  localItems: LocalLocationSuggestion[];
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [internalQuery, setInternalQuery] = useState('');
+  const [open, setOpen] = useState(false);
+
+  const isControlled = typeof value === 'string';
+  const query = isControlled ? value : internalQuery;
+
+  const matches = useMemo(
+    () => matchLocalSuggestions(localItems, query),
+    [localItems, query],
+  );
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
+  const updateQuery = (next: string) => {
+    if (isControlled) {
+      onChangeText?.(next);
+    } else {
+      setInternalQuery(next);
+    }
+  };
+
+  const applySelection = (pt: TransferPoint, displayValue: string) => {
+    onSelectPoint(pt);
+    if (isControlled) {
+      onChangeText?.(displayValue);
+    } else {
+      setInternalQuery('');
+    }
+    setOpen(false);
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <label htmlFor={id} className="block text-xs font-medium text-slate-300">
+        {label}
+      </label>
+      <div className="relative mt-1.5">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-blue-300/80"
+          aria-hidden="true"
+        />
+        <input
+          id={id}
+          type="text"
+          value={query}
+          autoComplete="off"
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            updateQuery(e.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && query.trim().length >= 2) {
+              e.preventDefault();
+              if (matches.length > 0) {
+                const top = matches[0];
+                applySelection(
+                  {
+                    label: top.subtitle,
+                    shortName: top.title,
+                    lat: top.lat,
+                    lng: top.lng,
+                    isAirport: top.isAirport,
+                  },
+                  top.subtitle,
+                );
+              } else {
+                applySelection(buildCustomPointFromText(query), query.trim());
+              }
+            }
+          }}
+          placeholder={placeholder}
+          className="w-full rounded-xl border border-white/15 bg-[#040B1A]/80 py-2.5 pr-9 pl-10 text-sm text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => updateQuery('')}
+            aria-label={`Clear ${label}`}
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-white cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="glass-panel absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-white/15 bg-[#06122B] p-1.5 shadow-2xl">
+          {matches.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() =>
+                applySelection(
+                  {
+                    label: item.subtitle,
+                    shortName: item.title,
+                    lat: item.lat,
+                    lng: item.lng,
+                    isAirport: item.isAirport,
+                  },
+                  item.subtitle,
+                )
+              }
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-200 transition-colors hover:bg-blue-600/30 hover:text-white cursor-pointer"
+            >
+              <span className="truncate font-medium text-white">{item.title}</span>
+              <span className="truncate text-[11px] text-slate-400">{item.subtitle}</span>
+            </button>
+          ))}
+          {query.trim().length >= 2 && (
+            <button
+              type="button"
+              onClick={() => applySelection(buildCustomPointFromText(query), query.trim())}
+              className="mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-white/10 px-3 py-2 text-left text-xs font-medium text-blue-200 hover:bg-blue-600/25 cursor-pointer"
+            >
+              <Navigation className="h-3.5 w-3.5 shrink-0 text-blue-300" aria-hidden="true" />
+              <span>Use “{query.trim()}”</span>
+            </button>
+          )}
+          {matches.length === 0 && query.trim().length < 2 && (
+            <p className="px-3 py-2 text-xs text-slate-400">
+              Start typing a Sri Lanka city, airport, or hotel name.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Search-bar-only Google Places Autocomplete input (no live map).
- * Falls back cleanly to a plain text input when Google Maps key is not active.
+ * Always-visible location finder input (no live map).
+ * Uses live Google Places Autocomplete (New) when Maps API key is active,
+ * and seamlessly searches the app's configured Sri Lanka locations otherwise.
  */
 export function GooglePlaceSearchInput({
   id,
@@ -428,6 +745,19 @@ export function GooglePlaceSearchInput({
   onChangeText?: (text: string) => void;
   onSelectPoint: (pt: TransferPoint) => void;
 }) {
+  const { catalog, destinations } = useCatalog();
+  const localItems = useMemo(
+    () =>
+      buildLocalLocationCatalog(
+        catalog.transfer.presetHubs.length > 0
+          ? catalog.transfer.presetHubs
+          : DEFAULT_CATALOG_CONFIG.transfer.presetHubs,
+        destinations,
+        catalog.tourBuilder.destinationPricing,
+      ),
+    [catalog.transfer.presetHubs, catalog.tourBuilder.destinationPricing, destinations],
+  );
+
   if (hasMapsKey) {
     return (
       <GooglePlaceSearchInner
@@ -437,30 +767,21 @@ export function GooglePlaceSearchInput({
         value={value}
         onChangeText={onChangeText}
         onSelectPoint={onSelectPoint}
+        localItems={localItems}
       />
     );
   }
 
   return (
-    <div>
-      <label htmlFor={id} className="block text-xs font-medium text-slate-300">
-        {label}
-      </label>
-      <div className="relative mt-1.5">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-blue-300/80"
-          aria-hidden="true"
-        />
-        <input
-          id={id}
-          type="text"
-          value={value ?? ''}
-          onChange={(e) => onChangeText?.(e.target.value)}
-          placeholder={placeholder}
-          className="w-full rounded-xl border border-white/15 bg-[#040B1A]/80 py-2.5 pr-4 pl-10 text-sm text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-        />
-      </div>
-    </div>
+    <LocalPlaceSearchInput
+      id={id}
+      label={label}
+      placeholder={placeholder}
+      value={value}
+      onChangeText={onChangeText}
+      onSelectPoint={onSelectPoint}
+      localItems={localItems}
+    />
   );
 }
 
@@ -762,20 +1083,22 @@ export function TransferBookingSection({
                   );
                 })}
               </div>
-              {hasMapsKey && (
-                <div className="mt-3">
-                  <GooglePlaceSearchInput
-                    id="transfer-origin-search"
-                    label="Search pickup location (Google Maps)"
-                    placeholder={origin.label}
-                    hasMapsKey={hasMapsKey}
-                    onSelectPoint={(pt) => {
-                      setOrigin(pt);
-                      if (pt.isAirport) setIsAirportMeetGreet(true);
-                    }}
-                  />
-                </div>
-              )}
+              <div className="mt-3">
+                <GooglePlaceSearchInput
+                  id="transfer-origin-search"
+                  label={
+                    hasMapsKey
+                      ? 'Search pickup location (Google Maps)'
+                      : 'Search or type pickup location'
+                  }
+                  placeholder={`Current: ${origin.shortName} — search airport, city, or hotel...`}
+                  hasMapsKey={hasMapsKey}
+                  onSelectPoint={(pt) => {
+                    setOrigin(pt);
+                    if (pt.isAirport) setIsAirportMeetGreet(true);
+                  }}
+                />
+              </div>
             </div>
 
             {/* Destination selector */}
@@ -802,17 +1125,19 @@ export function TransferBookingSection({
                   );
                 })}
               </div>
-              {hasMapsKey && (
-                <div className="mt-3">
-                  <GooglePlaceSearchInput
-                    id="transfer-dest-search"
-                    label="Search drop-off location (Google Maps)"
-                    placeholder={destination.label}
-                    hasMapsKey={hasMapsKey}
-                    onSelectPoint={setDestination}
-                  />
-                </div>
-              )}
+              <div className="mt-3">
+                <GooglePlaceSearchInput
+                  id="transfer-dest-search"
+                  label={
+                    hasMapsKey
+                      ? 'Search drop-off location (Google Maps)'
+                      : 'Search or type drop-off location'
+                  }
+                  placeholder={`Current: ${destination.shortName} — search hotel, city, or coast...`}
+                  hasMapsKey={hasMapsKey}
+                  onSelectPoint={setDestination}
+                />
+              </div>
             </div>
 
             {/* Optional Multi-Stop Waypoints */}
@@ -855,15 +1180,17 @@ export function TransferBookingSection({
 
               {waypoints.length < 4 && (
                 <div className="mt-2 space-y-2">
-                  {hasMapsKey && (
-                    <GooglePlaceSearchInput
-                      id="transfer-waypoint-search"
-                      label="Add en-route stop (Google Maps)"
-                      placeholder="Search stop (e.g. Pinnawala, Dambulla)..."
-                      hasMapsKey={hasMapsKey}
-                      onSelectPoint={handleAddWaypoint}
-                    />
-                  )}
+                  <GooglePlaceSearchInput
+                    id="transfer-waypoint-search"
+                    label={
+                      hasMapsKey
+                        ? 'Add en-route stop (Google Maps)'
+                        : 'Add en-route stop'
+                    }
+                    placeholder="Search stop (e.g. Kandy, Sigiriya, Ella)..."
+                    hasMapsKey={hasMapsKey}
+                    onSelectPoint={handleAddWaypoint}
+                  />
                   <div className="flex flex-wrap gap-1">
                     {hubs.slice(1, 6).map((hub) => (
                       <button

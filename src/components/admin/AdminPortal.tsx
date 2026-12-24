@@ -7,8 +7,6 @@ import {
   Car,
   Coins,
   Compass,
-  Copy,
-  ExternalLink,
   FileText,
   Globe,
   Image as ImageIcon,
@@ -16,6 +14,7 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  MailCheck,
   MapPin,
   Menu,
   RefreshCw,
@@ -33,6 +32,7 @@ import { AdminProfile, useAuth } from '../../context/AuthContext';
 import { useCatalog } from '../../context/CatalogContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { DESTINATIONS, TOUR_PACKAGES } from '../../data/sriLankaData';
+import { FIREBASE_AUTH_ONLY } from '../../firebase';
 import {
   AdminActivity,
   AdminActivityLogRecord,
@@ -145,25 +145,27 @@ export function AdminPortal({
     isAdmin,
     signingIn,
     authError,
-    authErrorCode,
     authWarning,
-    firebaseProjectId,
-    signInWithGoogle,
-    signInWithGoogleRedirect,
-    retryVerification,
+    pendingVerificationEmail,
+    signInWithEmail,
+    signUpWithEmail,
+    clearPendingVerification,
+    clearAuthError,
     signOutAdmin,
   } = useAuth();
   const { siteContent, refreshCatalog, setPreviewTheme } = useCatalog();
   const { setMarkupPercent } = useCurrency();
   const brandLogo = siteContent.brandLogoUrl || DEFAULT_BRAND_LOGO;
 
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
   const [activeModule, setActiveModule] = useState<AdminModuleId>('overview');
   const [bookingFilter, setBookingFilter] = useState<'all' | BookingStatus>('all');
   const [focusBookingId, setFocusBookingId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
-  const [copiedDomain, setCopiedDomain] = useState(false);
   const loginLoggedRef = useRef<string | null>(null);
 
   const [fleet, setFleet] = useState<AdminFleetVehicle[]>(() =>
@@ -206,7 +208,7 @@ export function AdminPortal({
   );
 
   const loadAllAdminData = useCallback(async () => {
-    if (!authReady || !isAdmin) return;
+    if (!authReady || !isAdmin || FIREBASE_AUTH_ONLY) return;
     setLoadingData(true);
     try {
       const results = await Promise.allSettled([
@@ -272,7 +274,7 @@ export function AdminPortal({
   }, [authReady, isAdmin, refreshCatalog, setMarkupPercent]);
 
   useEffect(() => {
-    if (authReady && isAdmin && user) {
+    if (authReady && isAdmin && user && !FIREBASE_AUTH_ONLY) {
       if (loginLoggedRef.current !== user.uid) {
         loginLoggedRef.current = user.uid;
         void logAdminActivity({
@@ -309,7 +311,7 @@ export function AdminPortal({
     booking: BookingRecord,
     nextStatus: BookingStatus,
   ) => {
-    const actor = user?.email || 'admin@ceylonhorizon.lk';
+    const actor = user?.email || 'admin@isleofceylon.lk';
     const nextHistory = [
       ...(booking.statusHistory ?? []),
       {
@@ -359,89 +361,44 @@ export function AdminPortal({
     );
   }
 
-  // Gate 2: Unauthenticated Visitor -> Private Login Screen
-  if (!user) {
+  // Gate 2: Email Verification Required Screen
+  if (!user && pendingVerificationEmail) {
     return (
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#040B1A] px-4 py-16 text-slate-100">
         <div aria-hidden="true" className="royal-ambient-glow pointer-events-none absolute inset-0" />
         <div className="glass-panel relative z-10 w-full max-w-md rounded-3xl p-8 text-center">
           <img
             src={brandLogo}
-            alt="Ceylon Horizon emblem"
+            alt="ISLE OF CEYLON emblem"
             referrerPolicy="no-referrer"
             onError={(e) => {
               e.currentTarget.src = DEFAULT_BRAND_LOGO;
             }}
             className="mx-auto h-16 w-16 rounded-2xl border border-blue-400/35 object-cover shadow-[0_8px_28px_rgba(37,99,235,0.35)]"
           />
-          <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-blue-300">
-            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Ceylon Horizon · Private Administration</span>
-          </p>
-          <h1 className="mt-2 font-display text-3xl font-medium text-white">
-            Concierge Command Portal
+          <div className="mx-auto mt-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-400/30 bg-blue-600/20 text-blue-300">
+            <MailCheck className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 font-display text-3xl font-medium text-white">
+            Verify Your Email
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-slate-300">
-            Protected by Google Identity verification and server-side Firestore security rules.
-            Sign in with an authorized administrator account to manage pricing, fleet rates, and
-            traveler dossiers.
+          <p className="mt-3 text-sm leading-relaxed text-slate-200">
+            We have sent you a verification email to{' '}
+            <span className="font-medium text-blue-200">{pendingVerificationEmail}</span>. Please
+            verify it and log in.
           </p>
-
-          {authError && (
-            <div className="mt-4 space-y-2.5 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-left text-xs text-red-100">
-              <p className="leading-relaxed">{authError}</p>
-              {authErrorCode === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(window.location.hostname);
-                      setCopiedDomain(true);
-                      setTimeout(() => setCopiedDomain(false), 2000);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 font-mono text-[11px] text-white hover:bg-white/20 cursor-pointer"
-                  >
-                    <Copy className="h-3 w-3" aria-hidden="true" />
-                    <span>{copiedDomain ? 'Copied!' : window.location.hostname}</span>
-                  </button>
-                  {firebaseProjectId && (
-                    <a
-                      href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-600/80 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-blue-500"
-                    >
-                      <span>Open Firebase Auth Settings</span>
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
 
           <button
             type="button"
-            disabled={signingIn}
-            onClick={() => void signInWithGoogle()}
-            className="mt-6 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white shadow-[0_8px_28px_rgba(37,99,235,0.45)] transition-colors hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+            onClick={() => {
+              clearPendingVerification();
+              setAuthMode('signin');
+              setAuthPassword('');
+            }}
+            className="mt-6 flex min-h-[46px] w-full items-center justify-center rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white shadow-[0_8px_28px_rgba(37,99,235,0.45)] transition-colors hover:bg-blue-500 cursor-pointer"
           >
-            <span>{signingIn ? 'Authenticating...' : 'Sign In with Google'}</span>
+            Login
           </button>
-
-          {(authErrorCode === 'auth/popup-blocked' ||
-            authErrorCode === 'auth/popup-closed-by-user' ||
-            authErrorCode === 'auth/cancelled-popup-request' ||
-            authErrorCode === 'auth/web-storage-unsupported') && (
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={() => void signInWithGoogleRedirect()}
-              className="mt-2.5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-6 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 disabled:opacity-50 cursor-pointer"
-            >
-              <span>Sign In via Redirect (Fallback)</span>
-            </button>
-          )}
 
           <button
             type="button"
@@ -456,7 +413,154 @@ export function AdminPortal({
     );
   }
 
-  // Gate 3: Authenticated Non-Admin User -> Explicit Authorization Rejection
+  // Gate 3: Unauthenticated Visitor -> Email & Password Auth Screen (same card UI)
+  if (!user) {
+    const handleAuthSubmit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!authEmail.trim() || !authPassword) return;
+      const result =
+        authMode === 'signin'
+          ? await signInWithEmail(authEmail, authPassword)
+          : await signUpWithEmail(authEmail, authPassword);
+      if (result === 'authenticated') {
+        setAuthPassword('');
+        setActiveModule('overview');
+      } else if (result === 'verification_sent' || result === 'unverified') {
+        setAuthPassword('');
+        setAuthMode('signin');
+      }
+    };
+
+    return (
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#040B1A] px-4 py-16 text-slate-100">
+        <div aria-hidden="true" className="royal-ambient-glow pointer-events-none absolute inset-0" />
+        <div className="glass-panel relative z-10 w-full max-w-md rounded-3xl p-8 text-center">
+          <img
+            src={brandLogo}
+            alt="ISLE OF CEYLON emblem"
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              e.currentTarget.src = DEFAULT_BRAND_LOGO;
+            }}
+            className="mx-auto h-16 w-16 rounded-2xl border border-blue-400/35 object-cover shadow-[0_8px_28px_rgba(37,99,235,0.35)]"
+          />
+          <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-blue-300">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>ISLE OF CEYLON · Private Administration</span>
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-medium text-white">
+            Concierge Command Portal
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-slate-300">
+            {authMode === 'signin'
+              ? 'Sign in with your email and password to access the dashboard.'
+              : 'Create an account with your email and password to access the dashboard.'}
+          </p>
+
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-white/12 bg-[#040B1A]/75 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('signin');
+                clearAuthError();
+              }}
+              className={`min-h-[36px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                authMode === 'signin'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('signup');
+                clearAuthError();
+              }}
+              className={`min-h-[36px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                authMode === 'signup'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Sign Up
+            </button>
+          </div>
+
+          {authError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-left text-xs text-red-100"
+            >
+              <p className="leading-relaxed">{authError}</p>
+            </div>
+          )}
+
+          <form onSubmit={(e) => void handleAuthSubmit(e)} className="mt-5 space-y-3.5 text-left">
+            <div>
+              <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300">
+                Email Address
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#040B1A]/75 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="auth-password" className="block text-xs font-medium text-slate-300">
+                Password
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder="Enter password"
+                className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#040B1A]/75 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="mt-2 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white shadow-[0_8px_28px_rgba(37,99,235,0.45)] transition-colors hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+            >
+              <span>
+                {signingIn
+                  ? authMode === 'signin'
+                    ? 'Signing In...'
+                    : 'Creating Account...'
+                  : authMode === 'signin'
+                    ? 'Sign In'
+                    : 'Sign Up'}
+              </span>
+            </button>
+          </form>
+
+          <button
+            type="button"
+            onClick={onExitToSite}
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Return to Public Website</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Gate 3: Fallback guard if session profile is missing
   if (!isAdmin) {
     return (
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#040B1A] px-4 py-16 text-slate-100">
@@ -465,52 +569,24 @@ export function AdminPortal({
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="mt-4 font-display text-3xl font-medium text-white">
-            Authorization Required
+            Session Unavailable
           </h1>
           <p className="mt-2 text-xs font-mono text-blue-200">{user.email}</p>
-          {!user.emailVerified && (
-            <p className="mt-3 rounded-xl border border-amber-400/35 bg-amber-950/40 px-4 py-2.5 text-xs text-amber-100">
-              Your email address is not verified yet. Please sign in with a verified Google account.
-            </p>
-          )}
-          {authError && (
-            <p className="mt-3 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-2.5 text-left text-xs text-red-100">
-              {authError}
-            </p>
-          )}
-          <p className="mt-3 text-sm leading-relaxed text-slate-300">
-            Your Google account does not have active administrator permissions in Ceylon Horizon’s
-            security allowlist. Contact your Super Admin to grant access to this UID:
-          </p>
-          <p className="mt-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-xs text-slate-200 select-all">
-            {user.uid}
-          </p>
-
-          <div className="mt-6 flex flex-col gap-2.5">
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
             <button
               type="button"
-              disabled={signingIn}
-              onClick={() => void retryVerification()}
-              className="flex min-h-[42px] w-full items-center justify-center rounded-xl border border-blue-400/35 bg-blue-600/20 px-4 py-2 text-xs font-medium text-blue-100 hover:bg-blue-600/35 disabled:opacity-50 cursor-pointer"
+              onClick={() => void signOutAdmin()}
+              className="flex min-h-[42px] flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
             >
-              {signingIn ? 'Checking...' : 'Retry Access Verification'}
+              Logout
             </button>
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => void signOutAdmin()}
-                className="flex min-h-[42px] flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
-              >
-                Sign Out &amp; Switch Account
-              </button>
-              <button
-                type="button"
-                onClick={onExitToSite}
-                className="flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-500 cursor-pointer"
-              >
-                Public Website
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onExitToSite}
+              className="flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-500 cursor-pointer"
+            >
+              Public Website
+            </button>
           </div>
         </div>
       </div>
@@ -527,7 +603,7 @@ export function AdminPortal({
           <div className="flex items-center gap-3 px-2 pb-5 border-b border-white/10">
             <img
               src={brandLogo}
-              alt="Ceylon Horizon emblem"
+              alt="ISLE OF CEYLON emblem"
               referrerPolicy="no-referrer"
               onError={(e) => {
                 e.currentTarget.src = DEFAULT_BRAND_LOGO;
@@ -536,7 +612,7 @@ export function AdminPortal({
             />
             <div className="min-w-0">
               <p className="font-display text-lg font-semibold leading-tight tracking-tight text-white truncate">
-                Ceylon Horizon
+                ISLE OF CEYLON
               </p>
               <p className="mt-0.5 text-[11px] text-blue-300/90">Private Admin Desk</p>
             </div>
@@ -612,7 +688,7 @@ export function AdminPortal({
                 <div className="flex items-center gap-2.5">
                   <img
                     src={brandLogo}
-                    alt="Ceylon Horizon emblem"
+                    alt="ISLE OF CEYLON emblem"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       e.currentTarget.src = DEFAULT_BRAND_LOGO;
@@ -620,7 +696,7 @@ export function AdminPortal({
                     className="h-8 w-8 rounded-lg border border-blue-400/30 object-cover shrink-0"
                   />
                   <span className="font-display text-xl font-semibold text-white">
-                    Ceylon Horizon
+                    ISLE OF CEYLON
                   </span>
                 </div>
                 <button
@@ -683,7 +759,7 @@ export function AdminPortal({
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-400 truncate">
-              <span className="hidden sm:inline">Ceylon Horizon Admin</span>
+              <span className="hidden sm:inline">ISLE OF CEYLON Admin</span>
               <span className="hidden sm:inline" aria-hidden="true">
                 /
               </span>
@@ -705,6 +781,15 @@ export function AdminPortal({
                 aria-hidden="true"
               />
               <span>Refresh</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void signOutAdmin()}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Logout</span>
             </button>
 
             <button

@@ -1,5 +1,5 @@
 /**
- * Adversarial Security Test Spec for Ceylon Horizon Firestore Rules
+ * Adversarial Security Test Spec for ISLE OF CEYLON Firestore Rules
  * Verifies all attack payloads documented in security_spec.md.
  * Run against Firebase Rules Emulator when available.
  */

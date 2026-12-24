@@ -111,8 +111,8 @@ export function downloadBookingPdf(payload: BookingPdfPayload): void {
   doc.setFontSize(9);
   doc.text(
     payload.audience === 'admin'
-      ? 'CEYLON HORIZON  |  ADMIN OPERATIONS COPY'
-      : 'CEYLON HORIZON  |  OFFICIAL BOOKING DOSSIER',
+      ? 'ISLE OF CEYLON  |  ADMIN OPERATIONS COPY'
+      : 'ISLE OF CEYLON  |  OFFICIAL BOOKING DOSSIER',
     margin,
     14,
   );
@@ -315,7 +315,7 @@ export function downloadBookingPdf(payload: BookingPdfPayload): void {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('Ceylon Horizon Private Concierge', margin, footerY);
+  doc.text('ISLE OF CEYLON Private Concierge', margin, footerY);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
@@ -334,7 +334,7 @@ export function downloadBookingPdf(payload: BookingPdfPayload): void {
 
   const safeRef = payload.referenceCode.replace(/[^a-zA-Z0-9_-]/g, '') || 'Dossier';
   const fileSuffix = payload.audience === 'admin' ? '-Admin' : '';
-  doc.save(`Ceylon-Horizon-Booking-${safeRef}${fileSuffix}.pdf`);
+  doc.save(`ISLE-OF-CEYLON-Booking-${safeRef}${fileSuffix}.pdf`);
 }
 
 export interface InvoicePdfPayload {
@@ -383,7 +383,7 @@ export function downloadInvoicePdf(payload: InvoicePdfPayload): void {
   doc.setTextColor(253, 230, 138);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.text('CEYLON HORIZON  |  COMMERCIAL INVOICE & PAYMENT SUMMARY', margin, 13);
+  doc.text('ISLE OF CEYLON  |  COMMERCIAL INVOICE & PAYMENT SUMMARY', margin, 13);
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('times', 'bold');
@@ -465,7 +465,7 @@ export function downloadInvoicePdf(payload: InvoicePdfPayload): void {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('Ceylon Horizon Private Travel Concierge', margin, footerY);
+  doc.text('ISLE OF CEYLON Private Travel Concierge', margin, footerY);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
@@ -476,7 +476,7 @@ export function downloadInvoicePdf(payload: InvoicePdfPayload): void {
   if (contact) doc.text(contact, margin, footerY + 4.5);
 
   const safeRef = payload.referenceCode.replace(/[^a-zA-Z0-9_-]/g, '') || 'Invoice';
-  doc.save(`Ceylon-Horizon-Invoice-${safeRef}.pdf`);
+  doc.save(`ISLE-OF-CEYLON-Invoice-${safeRef}.pdf`);
 }
 
 export interface CustomItineraryPdfStop {
@@ -527,7 +527,7 @@ export function downloadCustomItineraryPdf(payload: CustomItineraryPdfPayload): 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(15, 23, 42);
-    doc.text('Ceylon Horizon Private Concierge', margin, footerY);
+    doc.text('ISLE OF CEYLON Private Concierge', margin, footerY);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
@@ -554,7 +554,7 @@ export function downloadCustomItineraryPdf(payload: CustomItineraryPdfPayload): 
   doc.setTextColor(253, 230, 138);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.text('CEYLON HORIZON  |  CUSTOMIZED TOUR ITINERARY', margin, 14);
+  doc.text('ISLE OF CEYLON  |  CUSTOMIZED TOUR ITINERARY', margin, 14);
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('times', 'bold');
@@ -768,6 +768,6 @@ export function downloadCustomItineraryPdf(payload: CustomItineraryPdfPayload): 
   doc.text(quoteMsg, margin + 5, y + 13);
 
   doc.save(
-    `Ceylon-Horizon-Custom-Itinerary-${payload.stops.length}Stops-${totalNights}Nights.pdf`,
+    `ISLE-OF-CEYLON-Custom-Itinerary-${payload.stops.length}Stops-${totalNights}Nights.pdf`,
   );
 }

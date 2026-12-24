@@ -227,7 +227,7 @@ function exportBookingsCsv(rows: BookingRecord[]) {
     }),
   ];
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  triggerBlobDownload(blob, `Ceylon-Horizon-Bookings-${new Date().toISOString().slice(0, 10)}.csv`);
+  triggerBlobDownload(blob, `ISLE-OF-CEYLON-Bookings-${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
 function exportBookingsExcel(rows: BookingRecord[]) {
@@ -275,7 +275,7 @@ function exportBookingsExcel(rows: BookingRecord[]) {
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8" /></head><body><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></body></html>`;
   const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-  triggerBlobDownload(blob, `Ceylon-Horizon-Bookings-${new Date().toISOString().slice(0, 10)}.xls`);
+  triggerBlobDownload(blob, `ISLE-OF-CEYLON-Bookings-${new Date().toISOString().slice(0, 10)}.xls`);
 }
 
 function BookingStatusBadge({ status }: { status: BookingStatus }) {
@@ -940,7 +940,7 @@ export function AdminOverviewModule({
                 {
                   id: 'taxi',
                   title: 'Edit Per-KM Taxi Tariffs',
-                  sub: 'Update fleet rates & Google Maps KM preview',
+                  sub: 'Update fleet rates & route KM preview',
                 },
                 {
                   id: 'tours',
@@ -1192,7 +1192,7 @@ export function AdminBookingsModule({
   ) => {
     setSaving(true);
     try {
-      const actorLabel = user?.email || 'admin@ceylonhorizon.lk';
+      const actorLabel = user?.email || 'admin@isleofceylon.lk';
       const prevHistory = target.statusHistory ?? [];
       const statusChanged = nextStatus !== target.status;
       const nextHistory: BookingStatusHistoryEntry[] = statusChanged
@@ -1253,7 +1253,7 @@ export function AdminBookingsModule({
       const nextEntry: BookingCommunicationEntry = {
         at: new Date().toISOString(),
         channel: commChannel,
-        actor: user?.email || 'admin@ceylonhorizon.lk',
+        actor: user?.email || 'admin@isleofceylon.lk',
         summary: commSummary.trim(),
       };
       const updatedLogs = [...(selected.communicationLogs ?? []), nextEntry];
@@ -1433,7 +1433,7 @@ export function AdminBookingsModule({
           : BOOKING_STATUS_META[b.status].label.toUpperCase();
     return [
       `Ayubowan ${b.customerName},`,
-      `Your Ceylon Horizon booking (${b.referenceCode}) is now: ${statusText}.`,
+      `Your ISLE OF CEYLON booking (${b.referenceCode}) is now: ${statusText}.`,
       `Edition: ${b.packageName}`,
       b.travelDate ? `Scheduled Date: ${b.travelDate} · ${b.guests} guests` : `Party Size: ${b.guests} guests`,
       driverNameDraft ? `Assigned Chauffeur: ${driverNameDraft}${vehiclePlateDraft ? ` (${vehiclePlateDraft})` : ''}` : null,
@@ -1449,7 +1449,7 @@ export function AdminBookingsModule({
   const directEmailUrl = selected
     ? buildMailtoUrl(
         selected.customerEmail,
-        `Ceylon Horizon Booking ${selected.referenceCode} (${BOOKING_STATUS_META[selected.status].shortLabel})`,
+        `ISLE OF CEYLON Booking ${selected.referenceCode} (${BOOKING_STATUS_META[selected.status].shortLabel})`,
         buildCustomerDispatchMessage(selected),
       )
     : '#';

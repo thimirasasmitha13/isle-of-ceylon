@@ -4,7 +4,7 @@ import { CalendarCheck, Mail, MessageCircle } from 'lucide-react';
 import { AboutSection } from './components/AboutSection';
 import { BookedActivityEntry } from './components/ActivitiesBookingSection';
 import { AdminPortal } from './components/admin/AdminPortal';
-import { BookingSection } from './components/BookingSection';
+import { BookingDeskMode, BookingSection } from './components/BookingSection';
 import { BookedCityTourEntry } from './components/CityToursSection';
 import {
   createCuratedCustomStop,
@@ -44,6 +44,7 @@ import { buildMailtoUrl, buildWhatsappUrl } from './utils/conciergeLinks';
 import { occasionAudio } from './utils/occasionAudio';
 
 const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
+const HAS_MAPS_KEY = Boolean(MAPS_API_KEY.trim());
 
 function matchPolicySlugFromPath(pathname: string): PolicySlug | null {
   if (!pathname.startsWith('/policies/')) return null;
@@ -62,6 +63,8 @@ export default function App() {
     useState<DashboardTab>('taxi');
   const [activeToursSubTab, setActiveToursSubTab] =
     useState<ToursSubTab>('tours');
+  const [activeBookingMode, setActiveBookingMode] =
+    useState<BookingDeskMode>('taxi');
   const [activeExplorerId, setActiveExplorerId] = useState<string>('sigiriya');
   const [selectedPackageId, setSelectedPackageId] = useState<string>('custom');
   const [appliedPromoCode, setAppliedPromoCode] = useState<string>('');
@@ -91,7 +94,6 @@ export default function App() {
   const [bookedCityTours, setBookedCityTours] = useState<BookedCityTourEntry[]>(
     [],
   );
-  const [quotaExceeded, setQuotaExceeded] = useState<boolean>(false);
 
   const [trackModalOpen, setTrackModalOpen] = useState(false);
   const [trackPrefillRef, setTrackPrefillRef] = useState('');
@@ -99,6 +101,13 @@ export default function App() {
 
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
   const [activePolicySlug, setActivePolicySlug] = useState<PolicySlug>('booking-policy');
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   const [visitorPrefs, setVisitorPrefs] = useState<VisitorOccasionPreferences>(() => {
     const prefersReduced =
@@ -189,12 +198,9 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    const handleQuotaExceeded = () => setQuotaExceeded(true);
     const handlePopState = () => setRoutePath(window.location.pathname);
-    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
     window.addEventListener('popstate', handlePopState);
     return () => {
-      window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
       window.removeEventListener('popstate', handlePopState);
     };
   }, []);
@@ -240,6 +246,7 @@ export default function App() {
 
   const handleSelectPackage = (pkg: TourPackage) => {
     setSelectedPackageId(pkg.id);
+    setActiveBookingMode('package');
     setCustomTourState((prev) => ({
       ...prev,
       stopIds: pkg.destinationIds,
@@ -266,6 +273,7 @@ export default function App() {
 
   const handleLockCustomTourIntoBooking = () => {
     setSelectedPackageId('custom');
+    setActiveBookingMode('custom_tour');
     scrollToSection('contact');
   };
 
@@ -306,16 +314,22 @@ export default function App() {
     );
   };
 
-  const handleBookTransferOnline = (transfer: ReservedTransfer) => {
-    setReservedTransfer(transfer);
-    scrollToSection('contact');
-  };
-
-  const handleBookCityTourOnline = (entry: BookedCityTourEntry) => {
+  const handleUpsertCityTour = (entry: BookedCityTourEntry) => {
     setBookedCityTours((prev) => {
       const others = prev.filter((item) => item.cityTourId !== entry.cityTourId);
       return [...others, entry];
     });
+  };
+
+  const handleBookTransferOnline = (transfer: ReservedTransfer) => {
+    setReservedTransfer(transfer);
+    setActiveBookingMode('taxi');
+    scrollToSection('contact');
+  };
+
+  const handleBookCityTourOnline = (entry: BookedCityTourEntry) => {
+    handleUpsertCityTour(entry);
+    setActiveBookingMode('city_tour');
     scrollToSection('contact');
   };
 
@@ -324,11 +338,13 @@ export default function App() {
       const others = prev.filter((item) => item.activityId !== entry.activityId);
       return [...others, entry];
     });
+    setActiveBookingMode('activity');
     scrollToSection('contact');
   };
 
   const handleBookDestinationOnline = (destinationId: string) => {
     setSelectedPackageId('custom');
+    setActiveBookingMode('custom_tour');
     setCustomTourState((prev) => {
       if (prev.stops.some((s) => s.id === destinationId)) return prev;
       const dest = destinations.find((d) => d.id === destinationId);
@@ -347,12 +363,12 @@ export default function App() {
   const hasQuickEmail = Boolean(siteContent.conciergeEmail.trim());
   const quickWhatsappHref = buildWhatsappUrl(
     siteContent.conciergeWhatsapp || siteContent.conciergePhone,
-    `Ayubowan Ceylon Horizon, I would like to book a Sri Lanka itinerary (${customTourState.stopIds.length} stops, ${customTourState.guests} guests).`,
+    `Ayubowan ISLE OF CEYLON, I would like to book a Sri Lanka itinerary (${customTourState.stopIds.length} stops, ${customTourState.guests} guests).`,
   );
   const quickEmailHref = buildMailtoUrl(
     siteContent.conciergeEmail,
-    'Online Booking Inquiry — Ceylon Horizon',
-    `Ayubowan Ceylon Horizon,\n\nI would like to book a Sri Lanka itinerary (${customTourState.stopIds.length} stops, ${customTourState.guests} guests).`,
+    'Online Booking Inquiry — ISLE OF CEYLON',
+    `Ayubowan ISLE OF CEYLON,\n\nI would like to book a Sri Lanka itinerary (${customTourState.stopIds.length} stops, ${customTourState.guests} guests).`,
   );
 
   const toursSummary =
@@ -371,13 +387,6 @@ export default function App() {
     >
       <OccasionLoader theme={activeOccasion} visitorPrefs={visitorPrefs} />
 
-      <SeasonalAtmosphere
-        theme={activeOccasion}
-        displayMode={displayMode}
-        enabled={siteContent.seasonalEffectsEnabled !== false}
-        visitorPrefs={visitorPrefs}
-      />
-
       {quotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -394,6 +403,13 @@ export default function App() {
           </span>
         </div>
       )}
+
+      <SeasonalAtmosphere
+        theme={activeOccasion}
+        displayMode={displayMode}
+        enabled={siteContent.seasonalEffectsEnabled !== false}
+        visitorPrefs={visitorPrefs}
+      />
 
       <Navbar
         displayMode={displayMode}
@@ -416,7 +432,7 @@ export default function App() {
           taxiSummary={
             reservedTransfer
               ? `$${reservedTransfer.totalUsd.toLocaleString()} attached`
-              : 'Live map & KM'
+              : 'Instant KM quote'
           }
           toursSummary={toursSummary}
           activitiesSummary={
@@ -448,7 +464,7 @@ export default function App() {
           activeTab={activeDashboardTab}
           activeToursSubTab={activeToursSubTab}
           onChangeToursSubTab={setActiveToursSubTab}
-          hasMapsKey={Boolean(MAPS_API_KEY)}
+          hasMapsKey={HAS_MAPS_KEY}
           reservedTransfer={reservedTransfer}
           onReserveTransfer={(transfer) => setReservedTransfer(transfer)}
           onBookTransferOnline={handleBookTransferOnline}
@@ -485,7 +501,9 @@ export default function App() {
         <LiveReviewsSection displayMode={displayMode} />
 
         <BookingSection
-          hasMapsKey={Boolean(MAPS_API_KEY)}
+          hasMapsKey={HAS_MAPS_KEY}
+          activeBookingMode={activeBookingMode}
+          onChangeBookingMode={setActiveBookingMode}
           selectedPackageId={selectedPackageId}
           onChangePackageId={setSelectedPackageId}
           customTourState={customTourState}
@@ -496,8 +514,10 @@ export default function App() {
           bookedActivities={bookedActivities}
           onRemoveActivity={handleRemoveActivity}
           bookedCityTours={bookedCityTours}
+          onAddCityTour={handleUpsertCityTour}
           onRemoveCityTour={handleRemoveCityTour}
           appliedPromoCode={appliedPromoCode}
+          onOpenDashboardTab={handleOpenDashboardTab}
           onOpenTrackBooking={(refCode, email) => {
             setTrackPrefillRef(refCode || '');
             setTrackPrefillEmail(email || '');
@@ -596,7 +616,7 @@ export default function App() {
 
   const activeView = isAdminRoute ? (
     <AdminPortal
-      hasMapsKey={Boolean(MAPS_API_KEY)}
+      hasMapsKey={false}
       onExitToSite={() => navigateTo('/')}
     />
   ) : routePolicySlug ? (
@@ -607,6 +627,10 @@ export default function App() {
       onSelectSlug={(slug) => navigateTo(`/policies/${slug}`)}
       onClose={() => navigateTo('/')}
     />
+  ) : HAS_MAPS_KEY ? (
+    <APIProvider apiKey={MAPS_API_KEY} language="en" region="LK">
+      {content}
+    </APIProvider>
   ) : (
     content
   );
@@ -614,13 +638,7 @@ export default function App() {
   return (
     <>
       <SeoHead />
-      {!MAPS_API_KEY ? (
-        activeView
-      ) : (
-        <APIProvider apiKey={MAPS_API_KEY} language="en" region="LK">
-          {activeView}
-        </APIProvider>
-      )}
+      {activeView}
     </>
   );
 }

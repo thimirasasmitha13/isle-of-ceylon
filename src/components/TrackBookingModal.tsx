@@ -167,7 +167,7 @@ export function TrackBookingModal({
   const whatsappDirectUrl = booking
     ? buildWhatsappUrl(
         siteContent.conciergeWhatsapp || siteContent.conciergePhone,
-        `Ayubowan Ceylon Horizon, regarding booking ${booking.referenceCode} (${booking.packageName}): ${requestReason || 'Checking status / requesting an update.'}`,
+        `Ayubowan ISLE OF CEYLON, regarding booking ${booking.referenceCode} (${booking.packageName}): ${requestReason || 'Checking status / requesting an update.'}`,
       )
     : '#';
   const emailDirectUrl = booking

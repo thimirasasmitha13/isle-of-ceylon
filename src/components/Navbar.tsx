@@ -87,7 +87,7 @@ export function Navbar({
           >
             <img
               src={brandLogo}
-              alt="Ceylon Horizon emblem"
+              alt="ISLE OF CEYLON emblem"
               referrerPolicy="no-referrer"
               onError={(e) => {
                 e.currentTarget.src = DEFAULT_BRAND_LOGO;
@@ -95,7 +95,7 @@ export function Navbar({
               style={isThemed ? { borderColor: activeTheme.palette.panelBorder } : undefined}
               className="h-9 w-9 rounded-xl border border-blue-400/30 object-cover shadow-[0_0_16px_rgba(37,99,235,0.25)] shrink-0"
             />
-            <span>Ceylon Horizon</span>
+            <span>ISLE OF CEYLON</span>
           </a>
 
           {/* Zone 2: Concise single-line nav links */}

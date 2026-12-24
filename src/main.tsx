@@ -6,14 +6,13 @@ import { CatalogProvider } from './context/CatalogContext.tsx';
 import { CurrencyProvider } from './context/CurrencyContext.tsx';
 import './index.css';
 
-// Tier 1 Google Maps Platform quota defense for demo/free key
+// Tier 1 Google Maps Platform quota/auth failure detection
 (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
   window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
 };
-
-const origError = console.error;
+const origConsoleError = console.error;
 console.error = (...args: unknown[]) => {
-  origError.apply(console, args);
+  origConsoleError.apply(console, args);
   const msg = args.map((a) => String(a)).join(' ');
   if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
     window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));

@@ -403,7 +403,7 @@ export function AdminTaxiModule({
       if (user) {
         void logAdminActivity({
           actorUid: user.uid,
-          actorEmail: user.email || 'admin@ceylonhorizon.lk',
+          actorEmail: user.email || 'admin@isleofceylon.lk',
           action: 'fleet_updated',
           targetId: draft.id,
           summary: `Saved fleet "${draft.name}" ($${draft.perKmUsd}/km, min $${draft.minFareUsd ?? 0})`,
@@ -427,7 +427,7 @@ export function AdminTaxiModule({
       if (user) {
         void logAdminActivity({
           actorUid: user.uid,
-          actorEmail: user.email || 'admin@ceylonhorizon.lk',
+          actorEmail: user.email || 'admin@isleofceylon.lk',
           action: 'fleet_deleted',
           targetId: id,
           summary: `Removed fleet vehicle "${draft.name}" (${id})`,
@@ -844,11 +844,11 @@ export function AdminTaxiModule({
             <Navigation className="h-4 w-4 text-blue-300" aria-hidden="true" />
             <div>
               <h3 className="font-display text-2xl font-medium text-white">
-                Google Maps Route & Fare Calculator
+                Route &amp; Fare Calculator
               </h3>
               <p className="text-xs text-slate-400">
-                Verify real road kilometers, drive time, and live currency totals using the selected
-                vehicle tariff above.
+                Verify estimated road kilometers, drive time, and live currency totals using the
+                selected vehicle tariff above.
               </p>
             </div>
           </div>
@@ -1000,38 +1000,43 @@ export function AdminTaxiModule({
             </div>
           </div>
 
-          <div className="h-[280px] overflow-hidden rounded-2xl border border-white/10 bg-[#040B1A] lg:col-span-7">
-            {hasMapsKey ? (
-              <GoogleMap
-                defaultCenter={{ lat: 7.45, lng: 80.5 }}
-                defaultZoom={7}
-                mapId={ADMIN_GOOGLE_MAP_ID}
-                gestureHandling="greedy"
-                disableDefaultUI
-                internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-                className="h-full w-full"
-              >
-                <AdvancedMarker position={{ lat: originHub.lat, lng: originHub.lng }}>
-                  <Pin background="#2563EB" glyphColor="#FFFFFF" borderColor="#93C5FD" />
-                </AdvancedMarker>
-                <AdvancedMarker position={{ lat: destPoint.lat, lng: destPoint.lng }}>
-                  <Pin background="#0F172A" glyphColor="#FFFFFF" borderColor="#60A5FA" />
-                </AdvancedMarker>
-                <AdminRoutePolyline
-                  origin={{ lat: originHub.lat, lng: originHub.lng }}
-                  destination={{ lat: destPoint.lat, lng: destPoint.lng }}
-                  onResult={(km, mins) => {
-                    setCalcDistanceKm(km);
-                    setCalcMinutes(mins);
-                  }}
-                />
-              </GoogleMap>
-            ) : (
-              <div className="flex h-full items-center justify-center p-6 text-center text-xs text-slate-400">
-                Google Maps API key unavailable in environment; geodesic road estimation active (
-                {calcDistanceKm} km).
+          <div className="flex h-full flex-col justify-between rounded-2xl border border-white/10 bg-[#040B1A] p-6 lg:col-span-7">
+            <div className="space-y-4">
+              <p className="text-xs font-medium text-blue-200">Estimated Route Summary</p>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-white">
+                <span className="rounded-lg border border-blue-400/35 bg-blue-600/20 px-3 py-1.5 font-medium">
+                  {originHub.shortName}
+                </span>
+                <span className="text-blue-400">→</span>
+                <span className="rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 font-medium">
+                  {destPoint.label}
+                </span>
               </div>
-            )}
+              <p className="text-xs leading-relaxed text-slate-400">
+                Road distance and travel duration are calculated automatically using Sri Lanka
+                geodesic road estimation so pricing remains instant without requiring a live map.
+              </p>
+            </div>
+            <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-4 text-xs sm:grid-cols-3">
+              <div>
+                <p className="text-slate-400">Base Fare</p>
+                <p className="mt-1 font-mono text-sm text-white">
+                  ${livePreviewFare.baseFareUsd}
+                </p>
+              </div>
+              <div>
+                <p className="text-slate-400">Distance Charge</p>
+                <p className="mt-1 font-mono text-sm text-blue-200">
+                  ${livePreviewFare.distanceChargeUsd}
+                </p>
+              </div>
+              <div>
+                <p className="text-slate-400">Estimated Total</p>
+                <p className="mt-1 font-mono text-sm font-medium text-emerald-300">
+                  ${livePreviewFare.totalUsd.toLocaleString()} USD
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1331,7 +1336,7 @@ export function AdminToursModule({
                     if (user) {
                       void logAdminActivity({
                         actorUid: user.uid,
-                        actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                        actorEmail: user.email || 'admin@isleofceylon.lk',
                         action: 'package_deleted',
                         targetId: pkgDraft.id,
                         summary: `Deleted package "${pkgDraft.name}"`,
@@ -1363,7 +1368,7 @@ export function AdminToursModule({
                     if (user) {
                       void logAdminActivity({
                         actorUid: user.uid,
-                        actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                        actorEmail: user.email || 'admin@isleofceylon.lk',
                         action: 'package_updated',
                         targetId: pkgDraft.id,
                         summary: `Saved tour package "${pkgDraft.name}" ($${pkgDraft.pricePerGuest}/guest)`,
@@ -1547,7 +1552,7 @@ export function AdminToursModule({
                     if (user) {
                       void logAdminActivity({
                         actorUid: user.uid,
-                        actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                        actorEmail: user.email || 'admin@isleofceylon.lk',
                         action: 'city_tour_deleted',
                         targetId: cityDraft.id,
                         summary: `Deleted city tour "${cityDraft.title}"`,
@@ -1579,7 +1584,7 @@ export function AdminToursModule({
                     if (user) {
                       void logAdminActivity({
                         actorUid: user.uid,
-                        actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                        actorEmail: user.email || 'admin@isleofceylon.lk',
                         action: 'city_tour_updated',
                         targetId: cityDraft.id,
                         summary: `Saved city tour "${cityDraft.title}" ($${cityDraft.pricePerGuestUsd}/guest)`,
@@ -1867,7 +1872,7 @@ export function AdminActivitiesModule({
                   if (user) {
                     void logAdminActivity({
                       actorUid: user.uid,
-                      actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                      actorEmail: user.email || 'admin@isleofceylon.lk',
                       action: 'activity_deleted',
                       targetId: draft.id,
                       summary: `Deleted activity "${draft.title}"`,
@@ -1899,7 +1904,7 @@ export function AdminActivitiesModule({
                   if (user) {
                     void logAdminActivity({
                       actorUid: user.uid,
-                      actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                      actorEmail: user.email || 'admin@isleofceylon.lk',
                       action: 'activity_updated',
                       targetId: draft.id,
                       summary: `Saved activity "${draft.title}" ($${draft.pricePerGuestUsd}/guest)`,
@@ -2160,7 +2165,7 @@ export function AdminDestinationsModule({
                   if (user) {
                     void logAdminActivity({
                       actorUid: user.uid,
-                      actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                      actorEmail: user.email || 'admin@isleofceylon.lk',
                       action: 'destination_deleted',
                       targetId: draft.id,
                       summary: `Deleted destination "${draft.name}"`,
@@ -2192,7 +2197,7 @@ export function AdminDestinationsModule({
                   if (user) {
                     void logAdminActivity({
                       actorUid: user.uid,
-                      actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                      actorEmail: user.email || 'admin@isleofceylon.lk',
                       action: 'destination_updated',
                       targetId: draft.id,
                       summary: `Saved destination "${draft.name}" ($${draft.nightlyEstateUsd}/night)`,

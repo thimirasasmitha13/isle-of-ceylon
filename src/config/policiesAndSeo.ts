@@ -12,7 +12,7 @@ export interface SiteSeoConfig {
 }
 
 export const DEFAULT_SITE_SEO: SiteSeoConfig = {
-  seoTitle: 'Ceylon Horizon — Private Sri Lanka Tours, Chauffeur Transfers & Safaris',
+  seoTitle: 'ISLE OF CEYLON — Private Sri Lanka Tours, Chauffeur Transfers & Safaris',
   seoDescription:
     'Bespoke luxury travel across Sri Lanka: private chauffeur transfers, Sigiriya, Kandy, Ella tea estates, Galle Fort villas, and Yala leopard safaris.',
   canonicalBaseUrl: '',
@@ -21,8 +21,8 @@ export const DEFAULT_SITE_SEO: SiteSeoConfig = {
     'Sri Lanka private tours, Colombo airport chauffeur, luxury Sri Lanka holidays, Yala safari private, Ella highlands itinerary, Galle Fort tours',
   googleAnalyticsId: '',
   googleSearchConsoleMeta: '',
-  businessName: 'Ceylon Horizon',
-  businessLegalName: 'Ceylon Horizon Private Travel Concierge',
+  businessName: 'ISLE OF CEYLON',
+  businessLegalName: 'ISLE OF CEYLON Private Travel Concierge',
   businessCountry: 'Sri Lanka',
 };
 
@@ -101,8 +101,8 @@ export const DEFAULT_SITE_POLICIES: SitePoliciesConfig = {
   bookingPolicy: `1. Reservation Submission: All online bookings, airport transfers, activities, and bespoke itinerary inquiries receive an official reference code (CH-XXXXXX) upon submission and enter Pending Concierge Review status.
 2. Availability Confirmation: Final driver dispatch, boutique accommodation rooms, and specialized excursion permits (including Yala park entries and observation rail seats) are confirmed once an advisor completes manual supplier verification.
 3. Accuracy of Details: Travelers are responsible for providing accurate flight numbers, arrival dates, passenger counts, and dietary or mobility notes.`,
-  cancellationPolicy: `1. Transfer & Day-Tour Adjustments: Cancellations or schedule adjustments requested via your Booking Tracker or concierge desk at least 48 hours prior to scheduled pickup incur zero Ceylon Horizon administrative cancellation fees unless non-refundable third-party permits were already issued.
-2. Multi-Day Tour Packages & Boutique Stays: Cancellations made 21+ days prior to arrival incur zero Ceylon Horizon service fees beyond third-party hotel/aviation deposits already committed. Cancellations 7–20 days prior may retain up to 50% of committed supplier costs, subject to partner estate terms.
+  cancellationPolicy: `1. Transfer & Day-Tour Adjustments: Cancellations or schedule adjustments requested via your Booking Tracker or concierge desk at least 48 hours prior to scheduled pickup incur zero ISLE OF CEYLON administrative cancellation fees unless non-refundable third-party permits were already issued.
+2. Multi-Day Tour Packages & Boutique Stays: Cancellations made 21+ days prior to arrival incur zero ISLE OF CEYLON service fees beyond third-party hotel/aviation deposits already committed. Cancellations 7–20 days prior may retain up to 50% of committed supplier costs, subject to partner estate terms.
 3. Force Majeure & Aviation Delays: Verified flight rescheduling or severe weather advisories are accommodated flexibly whenever partner schedules permit.`,
   refundPolicy: `1. Eligible Refunds: Approved refunds are calculated in the originally agreed settlement currency and returned via the original payment channel or verified international bank transfer.
 2. Processing Timeframe: Approved refunds are initiated within 7–10 business days following written cancellation confirmation from our Colombo finance desk.
@@ -113,9 +113,9 @@ export const DEFAULT_SITE_POLICIES: SitePoliciesConfig = {
   privacyPolicy: `1. Data Collected: When you request an itinerary or transfer, we collect your name, email, phone/WhatsApp number, travel dates, passenger count, and journey preferences solely to coordinate your travel dossier.
 2. Storage & Access Control: Booking records are stored securely inside Firestore with strict administrator-only access rules. Public tracking status lookups display non-PII summary fields verified by reference code and email hash.
 3. Data Requests: Guests may request correction or deletion of contact records by contacting our concierge desk with their booking reference.`,
-  termsConditions: `1. Scope of Service: Ceylon Horizon operates as a Sri Lankan travel curation and private chauffeur logistics provider coordinating transfers, excursions, and partner hospitality experiences.
+  termsConditions: `1. Scope of Service: ISLE OF CEYLON operates as a Sri Lankan travel curation and private chauffeur logistics provider coordinating transfers, excursions, and partner hospitality experiences.
 2. Guest Responsibilities: Guests must carry valid passports, Sri Lanka ETA/visas, and travel insurance covering medical care and adventure activities.
-3. Liability Boundaries: While every partner driver, guide, and hospitality estate is vetted locally, Ceylon Horizon acts as an agent for independent air, rail, marine, and hotel suppliers and applies reasonable care in supplier selection.`,
-  cookiePolicy: `1. Essential Storage: Ceylon Horizon uses strictly necessary browser storage (Firebase Authentication session tokens for administrators and temporary UI selections such as active currency preference).
+3. Liability Boundaries: While every partner driver, guide, and hospitality estate is vetted locally, ISLE OF CEYLON acts as an agent for independent air, rail, marine, and hotel suppliers and applies reasonable care in supplier selection.`,
+  cookiePolicy: `1. Essential Storage: ISLE OF CEYLON uses strictly necessary browser storage (Firebase Authentication session tokens for administrators and temporary UI selections such as active currency preference).
 2. Analytics Opt-In: Optional site measurement (such as Google Analytics if enabled by the administrator) is loaded only when configured and disclosed in this policy.`,
 };

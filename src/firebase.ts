@@ -1,34 +1,28 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import {
-  doc,
-  getDocFromServer,
-  getFirestore,
-} from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
-import firebaseConfig from '../firebase-applet-config.json';
+import type { Firestore } from 'firebase/firestore';
+import type { FirebaseStorage } from 'firebase/storage';
+
+// Firebase configuration (Authentication only — Firestore and Storage are intentionally disabled for now)
+const firebaseConfig = {
+  apiKey: 'AIzaSyAIyY-g4tpmz4-UWeigbiVPF8b5nyk2uSU',
+  authDomain: 'isle-of-ceylon.firebaseapp.com',
+  projectId: 'isle-of-ceylon',
+  storageBucket: 'isle-of-ceylon.firebasestorage.app',
+  messagingSenderId: '692613397341',
+  appId: '1:692613397341:web:3e44ce0bcd235db61fc6b4',
+};
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const storage = getStorage(app);
+
+// Auth-only mode: do NOT initialize Firestore or Storage yet
+export const FIREBASE_AUTH_ONLY = true;
+export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+export const db = null as unknown as Firestore;
+export const storage = null as unknown as FirebaseStorage;
 
 export const OWNER_ADMIN_EMAIL = 'thimirasasmitha13@gmail.com';
-
-export async function testConnection(): Promise<void> {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.includes('the client is offline')
-    ) {
-      console.error('Please check your Firebase configuration.');
-    }
-  }
-}
-
-void testConnection();
 
 export enum OperationType {
   CREATE = 'create',

@@ -144,7 +144,7 @@ export interface SpecialOccasionTheme {
   effects: OccasionThemeVisualEffects;
   responsive: OccasionResponsiveConfig;
   promo: OccasionPromoOffer;
-  // Ceylon Horizon luxury travel signature fields
+  // ISLE OF CEYLON luxury travel signature fields
   signatureTagline: string;
   signatureRitual: { title: string; detail: string };
   signatureCuisine: string;
@@ -252,7 +252,7 @@ export const BUILTIN_OCCASION_THEMES: Record<BuiltinOccasionId, SpecialOccasionT
     description:
       'Clean midnight navy and sapphire architectural aesthetic with zero seasonal overlays.',
     culturalSummary:
-      'Signature Ceylon Horizon interface inspired by Sri Lanka’s deep sapphire waters, night-lit colonial courtyards, and private aviation.',
+      'Signature ISLE OF CEYLON interface inspired by Sri Lanka’s deep sapphire waters, night-lit colonial courtyards, and private aviation.',
     defaultGreeting: 'Sri Lanka · Private Editions',
     heroCtaBadge: '',
     sceneKind: 'none',
@@ -1060,7 +1060,7 @@ export const BUILTIN_OCCASION_THEMES: Record<BuiltinOccasionId, SpecialOccasionT
     description:
       'Electric cyan circuit geometry, sleek neo-midnight grid lighting, digital pulse particles, and instant online booking banners.',
     culturalSummary:
-      'Instant online route pricing with live Google Maps distance quotes, multi-currency checkout, and digital e-concierge dispatch.',
+      'Instant online route pricing with accurate distance quotes, multi-currency checkout, and digital e-concierge dispatch.',
     defaultGreeting: 'Cyber Monday Instant Booking · Real-Time Route & Transfer Perks',
     heroCtaBadge: 'Cyber Monday Digital Release',
     typography: 'modern_sans',
@@ -1100,7 +1100,7 @@ export const BUILTIN_OCCASION_THEMES: Record<BuiltinOccasionId, SpecialOccasionT
     signatureWeather: 'Clear Island Skies: 28°C',
     offerNote: 'Complimentary unlimited in-vehicle Starlink/5G Wi-Fi router.',
     seasonalExperiences: [
-      'Real-time Google Maps inter-city transfer & helicopter charter calculation',
+      'Instant inter-city transfer & helicopter charter calculation',
       'Multi-currency LKR/USD/EUR/GBP live conversion transparency',
       'Express 1-hour digital concierge WhatsApp response',
     ],

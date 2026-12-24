@@ -13,7 +13,7 @@ export function buildMailtoUrl(
   subject: string,
   body: string,
 ): string {
-  const target = (email || 'concierge@ceylonhorizon.lk').trim();
+  const target = (email || 'concierge@isleofceylon.lk').trim();
   return `mailto:${encodeURIComponent(target)}?subject=${encodeURIComponent(
     subject,
   )}&body=${encodeURIComponent(body)}`;
@@ -39,8 +39,8 @@ export function buildBookingSummaryText(params: {
 }): string {
   const lines = [
     params.referenceCode
-      ? `Ceylon Horizon Online Booking (${params.referenceCode})`
-      : 'Ceylon Horizon Online Booking Inquiry',
+      ? `ISLE OF CEYLON Online Booking (${params.referenceCode})`
+      : 'ISLE OF CEYLON Online Booking Inquiry',
     '----------------------------------------',
     params.customerName ? `Guest: ${params.customerName}` : null,
     params.customerEmail ? `Email: ${params.customerEmail}` : null,

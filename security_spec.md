@@ -1,4 +1,4 @@
-# Security Specification — Ceylon Horizon Admin & Storefront
+# Security Specification — ISLE OF CEYLON Admin & Storefront
 
 ## 1. Data Invariants
 1. **Admin Allowlist Integrity**: Only an already-active admin in `/admins/{uid}` or the bootstrapped owner (`request.auth.token.email == 'thimirasasmitha13@gmail.com' && request.auth.token.email_verified == true`) can access `/admins`, `/bookings` (read/list/update/delete), `/bookingRequests` (read/update/delete), `/customers`, `/mediaAssets`, `/adminSettings`, `/adminLogs`, or mutate catalog collections (`/fleetVehicles`, `/tourPackages`, `/cityTours`, `/activities`, `/destinations`, `/siteConfig`).

@@ -217,7 +217,7 @@ async function safeFetchAllowlisted(
         signal: AbortSignal.timeout(6500),
         headers: {
           'User-Agent':
-            'Mozilla/5.0 (compatible; CeylonHorizonReviewsSync/1.0; +https://ceylonhorizon.lk)',
+            'Mozilla/5.0 (compatible; IsleOfCeylonReviewsSync/1.0; +https://isleofceylon.lk)',
           Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.9',
         },
@@ -985,9 +985,9 @@ function getEventCopy(eventType: NotificationEventType): {
     case 'booking_received':
       return {
         subjectPrefix: 'Booking Received',
-        headline: 'Your Ceylon Horizon Reservation Request',
+        headline: 'Your ISLE OF CEYLON Reservation Request',
         intro:
-          'Thank you for reserving with Ceylon Horizon. Our senior concierge team is reviewing your itinerary and availability.',
+          'Thank you for reserving with ISLE OF CEYLON. Our senior concierge team is reviewing your itinerary and availability.',
         audience: 'customer',
       };
     case 'booking_confirmed':
@@ -1069,7 +1069,7 @@ function getEventCopy(eventType: NotificationEventType): {
     default:
       return {
         subjectPrefix: 'Admin Alert: New Booking',
-        headline: 'New Ceylon Horizon Reservation Received',
+        headline: 'New ISLE OF CEYLON Reservation Received',
         intro: 'A new reservation dossier has been recorded in Firestore.',
         audience: 'admin',
       };
@@ -1109,7 +1109,7 @@ function buildBrandedEmailTemplate(payload: EmailTemplatePayload): {
     payload.priceBreakdown ? `Pricing Breakdown: ${payload.priceBreakdown}` : '',
     payload.summaryText ? `Details: ${payload.summaryText}` : '',
     '',
-    contactLine ? `Ceylon Horizon Concierge — ${contactLine}` : 'Ceylon Horizon Sri Lanka',
+    contactLine ? `ISLE OF CEYLON Concierge — ${contactLine}` : 'ISLE OF CEYLON Sri Lanka',
   ]
     .filter(Boolean)
     .join('\n');
@@ -1120,7 +1120,7 @@ function buildBrandedEmailTemplate(payload: EmailTemplatePayload): {
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:0 auto;background-color:#0A1632;border:1px solid #1E293B;border-radius:16px;overflow:hidden;">
     <tr>
       <td style="padding:24px 28px;background:linear-gradient(135deg,#040B1A 0%,#122854 100%);border-bottom:1px solid #1E3A8A;">
-        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#93C5FD;">Ceylon Horizon · Sri Lanka</p>
+        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#93C5FD;">ISLE OF CEYLON · Sri Lanka</p>
         <h1 style="margin:8px 0 0;font-size:22px;font-weight:600;color:#FFFFFF;">${escapeHtml(meta.headline)}</h1>
       </td>
     </tr>
@@ -1143,7 +1143,7 @@ function buildBrandedEmailTemplate(payload: EmailTemplatePayload): {
     </tr>
     <tr>
       <td style="padding:16px 28px;background-color:#040B1A;border-top:1px solid #1E293B;font-size:11px;color:#94A3B8;">
-        ${contactLine ? escapeHtml(contactLine) : 'Ceylon Horizon Private Travel Concierge · Sri Lanka'}
+        ${contactLine ? escapeHtml(contactLine) : 'ISLE OF CEYLON Private Travel Concierge · Sri Lanka'}
       </td>
     </tr>
   </table>
@@ -1746,13 +1746,13 @@ async function startServer() {
     const summary = typeof body.summaryText === 'string' ? body.summaryText.slice(0, 400) : '';
     const recipient = typeof body.recipient === 'string' ? body.recipient.slice(0, 120) : '';
 
-    const message = `Ceylon Horizon Concierge (${ref}): Hello ${name}, your Sri Lankan itinerary dossier is ready. ${summary}`.trim();
+    const message = `ISLE OF CEYLON Concierge (${ref}): Hello ${name}, your Sri Lankan itinerary dossier is ready. ${summary}`.trim();
     const digitsOnly = recipient.replace(/[^0-9]/g, '');
     const actionLink =
       channel === 'whatsapp'
         ? `https://wa.me/${digitsOnly}?text=${encodeURIComponent(message)}`
         : `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(
-            `Ceylon Horizon Itinerary ${ref}`,
+            `ISLE OF CEYLON Itinerary ${ref}`,
           )}&body=${encodeURIComponent(message)}`;
 
     res.json({
@@ -1778,16 +1778,16 @@ async function startServer() {
     });
   } else {
     app.get('/', (_req: Request, res: Response) => {
-      res.status(200).send('Ceylon Horizon server is running');
+      res.status(200).send('ISLE OF CEYLON server is running');
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Ceylon Horizon server running on http://0.0.0.0:${PORT}`);
+    console.log(`ISLE OF CEYLON server running on http://0.0.0.0:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start Ceylon Horizon server:', err);
+  console.error('Failed to start ISLE OF CEYLON server:', err);
   process.exit(1);
 });

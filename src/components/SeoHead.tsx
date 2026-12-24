@@ -35,7 +35,7 @@ export function SeoHead() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
-    const title = seoConfig.seoTitle.trim() || 'Ceylon Horizon — Beyond Travel, Discover Sri Lanka';
+    const title = seoConfig.seoTitle.trim() || 'ISLE OF CEYLON — Beyond Travel, Discover Sri Lanka';
     const description =
       seoConfig.seoDescription.trim() ||
       'Bespoke luxury travel experiences across Sri Lanka.';
@@ -83,7 +83,7 @@ export function SeoHead() {
     }
 
     // Structured Data (Schema.org TravelAgency)
-    const ldId = 'ceylon-horizon-jsonld';
+    const ldId = 'isle-of-ceylon-jsonld';
     let ldScript = document.getElementById(ldId) as HTMLScriptElement | null;
     if (!ldScript) {
       ldScript = document.createElement('script');
@@ -95,8 +95,8 @@ export function SeoHead() {
     const schemaData: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': 'TravelAgency',
-      name: seoConfig.businessName || 'Ceylon Horizon',
-      legalName: seoConfig.businessLegalName || 'Ceylon Horizon Private Travel Concierge',
+      name: seoConfig.businessName || 'ISLE OF CEYLON',
+      legalName: seoConfig.businessLegalName || 'ISLE OF CEYLON Private Travel Concierge',
       description,
       ...(origin ? { url: origin } : {}),
       ...(ogImage ? { image: ogImage } : {}),

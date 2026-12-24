@@ -2,7 +2,7 @@
   "entities": {
     "AdminUser": {
       "title": "AdminUser",
-      "description": "Authorized Ceylon Horizon administrator profile stored in the admins allowlist.",
+      "description": "Authorized ISLE OF CEYLON administrator profile stored in the admins allowlist.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -382,7 +382,7 @@
   "firestore": {
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Authorized Ceylon Horizon administrators allowlist."
+      "description": "Authorized ISLE OF CEYLON administrators allowlist."
     },
     "/fleetVehicles/{vehicleId}": {
       "schema": { "$ref": "#/entities/FleetVehicle" },

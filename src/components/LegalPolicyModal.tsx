@@ -36,7 +36,7 @@ export function LegalPolicyModal({
           </div>
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wider text-blue-300/90">
-              Ceylon Horizon Governance & Guest Policies
+              ISLE OF CEYLON Governance & Guest Policies
             </p>
             <h1 className="font-display text-2xl font-medium text-white">
               {activeMeta.title}
@@ -108,7 +108,7 @@ export function LegalPolicyModal({
           </div>
 
           <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs text-slate-400">
-            Note: Policy wording above is maintained by Ceylon Horizon in the Admin Governance panel
+            Note: Policy wording above is maintained by ISLE OF CEYLON in the Admin Governance panel
             and serves as standard operational guidance. Final jurisdiction-specific legal review is
             recommended prior to commercial launch.
           </div>

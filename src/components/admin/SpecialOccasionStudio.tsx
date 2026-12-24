@@ -186,7 +186,7 @@ export function SpecialOccasionStudio({
       await onReload();
       onStatus(
         theme.id === 'default'
-          ? 'Restored Original Ceylon Horizon Website Design.'
+          ? 'Restored Original ISLE OF CEYLON Website Design.'
           : `Activated "${theme.name}" (${mode === 'full' ? 'Full Celebration' : 'Subtle'} Mode).`,
       );
     } finally {
@@ -204,7 +204,7 @@ export function SpecialOccasionStudio({
           actorEmail: user.email || 'admin',
           action: 'restore_default_theme',
           targetId: 'default',
-          summary: 'Restored original Ceylon Horizon website design.',
+          summary: 'Restored original ISLE OF CEYLON website design.',
         });
       }
       await refreshCatalog();

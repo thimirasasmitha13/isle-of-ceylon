@@ -129,7 +129,7 @@ export function AdminMediaModule({
       if (user) {
         void logAdminActivity({
           actorUid: user.uid,
-          actorEmail: user.email || 'admin@ceylonhorizon.lk',
+          actorEmail: user.email || 'admin@isleofceylon.lk',
           action: 'media_uploaded',
           targetId: assetId,
           summary: `Uploaded "${cleanTitle}" (${category}) to Firebase Storage (${uploaded.storagePath})`,
@@ -182,7 +182,7 @@ export function AdminMediaModule({
       if (user) {
         void logAdminActivity({
           actorUid: user.uid,
-          actorEmail: user.email || 'admin@ceylonhorizon.lk',
+          actorEmail: user.email || 'admin@isleofceylon.lk',
           action: 'media_replaced',
           targetId: asset.id,
           summary: `Replaced asset "${asset.title}" in Firebase Storage`,
@@ -226,7 +226,7 @@ export function AdminMediaModule({
       if (user) {
         void logAdminActivity({
           actorUid: user.uid,
-          actorEmail: user.email || 'admin@ceylonhorizon.lk',
+          actorEmail: user.email || 'admin@isleofceylon.lk',
           action: 'media_registered',
           targetId: assetId,
           summary: `Registered external media "${title.trim()}" (${category})`,
@@ -477,7 +477,7 @@ export function AdminMediaModule({
                           if (user) {
                             void logAdminActivity({
                               actorUid: user.uid,
-                              actorEmail: user.email || 'admin@ceylonhorizon.lk',
+                              actorEmail: user.email || 'admin@isleofceylon.lk',
                               action: 'media_deleted',
                               targetId: asset.id,
                               summary: `Removed media asset "${asset.title}"`,
@@ -545,7 +545,7 @@ export function AdminCurrenciesModule({
       if (user) {
         void logAdminActivity({
           actorUid: user.uid,
-          actorEmail: user.email || 'admin@ceylonhorizon.lk',
+          actorEmail: user.email || 'admin@isleofceylon.lk',
           action: 'currency_policy_updated',
           targetId: 'operations',
           summary: `Updated default currency to ${defaultCurrency} and FX margin to ${markupPercent}%`,
@@ -726,7 +726,7 @@ export function AdminContentModule({
       if (user) {
         void logAdminActivity({
           actorUid: user.uid,
-          actorEmail: user.email || 'admin@ceylonhorizon.lk',
+          actorEmail: user.email || 'admin@isleofceylon.lk',
           action: 'site_content_updated',
           targetId: 'siteConfig/content',
           summary: successMsg,
@@ -792,7 +792,7 @@ export function AdminContentModule({
         category: 'Brand',
         url: uploaded.url,
         storagePath: uploaded.storagePath,
-        altText: 'Ceylon Horizon brand logo',
+        altText: 'ISLE OF CEYLON brand logo',
         mimeType: uploaded.mimeType,
         sizeBytes: uploaded.sizeBytes,
         uploadedBy: user?.uid || 'admin',
@@ -822,7 +822,7 @@ export function AdminContentModule({
             Brand Logo & Website Content
           </h2>
           <p className="mt-1 text-sm text-slate-300">
-            Change the active Ceylon Horizon website logo, Hero headlines, and concierge studio
+            Change the active ISLE OF CEYLON website logo, Hero headlines, and concierge studio
             details live.
           </p>
         </div>
@@ -856,7 +856,7 @@ export function AdminContentModule({
                 setDraft(updated);
                 void persistContent(
                   updated,
-                  'Restored the default Ceylon Horizon brand logo.',
+                  'Restored the default ISLE OF CEYLON brand logo.',
                 );
               }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
@@ -872,7 +872,7 @@ export function AdminContentModule({
           <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#040B1A]/75 p-5 lg:col-span-4">
             <img
               src={activeLogoPreview}
-              alt="Active Ceylon Horizon brand logo preview"
+              alt="Active ISLE OF CEYLON brand logo preview"
               referrerPolicy="no-referrer"
               onError={(e) => {
                 e.currentTarget.src = DEFAULT_BRAND_LOGO;
@@ -1402,7 +1402,7 @@ export function AdminSeoModule({
           Search Engine Snippet Preview
         </p>
         <p className="mt-2 text-xs text-emerald-300 font-mono truncate">
-          {draft.canonicalBaseUrl || 'https://your-ceylon-horizon-domain.com'}
+          {draft.canonicalBaseUrl || 'https://your-isle-of-ceylon-domain.com'}
         </p>
         <p className="mt-0.5 text-lg font-medium text-blue-200 truncate">
           {draft.seoTitle || DEFAULT_SITE_SEO.seoTitle}
@@ -1448,7 +1448,7 @@ export function AdminSeoModule({
               type="url"
               value={draft.canonicalBaseUrl}
               onChange={(e) => setDraft({ ...draft, canonicalBaseUrl: e.target.value })}
-              placeholder="https://www.ceylonhorizon.lk"
+              placeholder="https://www.isleofceylon.lk"
               className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#040B1A]/80 px-3.5 py-2 font-mono text-xs text-white focus:border-blue-400 focus:outline-none"
             />
           </div>
@@ -1976,7 +1976,7 @@ export function AdminSettingsModule({
               disabled={!isSuperAdmin}
               value={draft.alertRecipientEmail}
               onChange={(e) => setDraft({ ...draft, alertRecipientEmail: e.target.value })}
-              placeholder="concierge@ceylonhorizon.lk"
+              placeholder="concierge@isleofceylon.lk"
               className="w-full rounded-xl border border-white/15 bg-[#040B1A]/80 px-3.5 py-2 text-xs text-white focus:border-blue-400 focus:outline-none disabled:opacity-60"
             />
           </div>

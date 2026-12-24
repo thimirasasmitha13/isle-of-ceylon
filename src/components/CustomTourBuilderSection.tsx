@@ -1234,7 +1234,7 @@ export function CustomTourBuilderSection({
       }`;
     });
     return [
-      'Ayubowan Ceylon Horizon,',
+      'Ayubowan ISLE OF CEYLON,',
       'I would like to request a personalized quote for a Custom Sri Lanka Tour:',
       `Party Size: ${resolvedState.guests} ${resolvedState.guests === 1 ? 'Guest' : 'Guests'}`,
       `Total Nights: ${totalNights} Nights`,
@@ -1263,7 +1263,7 @@ export function CustomTourBuilderSection({
   );
   const emailUrl = buildMailtoUrl(
     siteContent.conciergeEmail,
-    `Custom Tour Inquiry (${stops.length} Stops · ${totalNights} Nights) — Ceylon Horizon`,
+    `Custom Tour Inquiry (${stops.length} Stops · ${totalNights} Nights) — ISLE OF CEYLON`,
     customInquiryText,
   );
 
@@ -1335,13 +1335,6 @@ export function CustomTourBuilderSection({
                 }
               }}
             />
-
-            {hasMapsKey && (
-              <CustomTourMapPicker
-                stops={stops}
-                onAddGoogleStop={handleAddGoogleStop}
-              />
-            )}
 
             {/* Quick Toggle Curated Sri Lanka Regions (Always Visible) */}
             <div className="border-t border-white/10 pt-4">

@@ -20,6 +20,7 @@ import {
   TOUR_PACKAGES,
   TourPackage,
 } from '../data/sriLankaData';
+import { FIREBASE_AUTH_ONLY } from '../firebase';
 import {
   DEFAULT_SITE_CONTENT,
   loadPublishedCatalog,
@@ -83,6 +84,11 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshCatalog = useCallback(async () => {
+    if (FIREBASE_AUTH_ONLY) {
+      setCatalogLoading(false);
+      setCatalogSource('defaults');
+      return;
+    }
     setCatalogLoading(true);
     try {
       const loaded = await loadPublishedCatalog();

@@ -39,12 +39,12 @@ export function Footer({
 
   const whatsappUrl = buildWhatsappUrl(
     siteContent.conciergeWhatsapp || siteContent.conciergePhone,
-    'Ayubowan Ceylon Horizon, I would like to inquire about booking a Sri Lanka journey.',
+    'Ayubowan ISLE OF CEYLON, I would like to inquire about booking a Sri Lanka journey.',
   );
   const emailUrl = buildMailtoUrl(
     siteContent.conciergeEmail,
-    'Sri Lanka Online Booking Inquiry — Ceylon Horizon',
-    'Ayubowan Ceylon Horizon,\n\nI would like to plan and book a Sri Lanka itinerary.',
+    'Sri Lanka Online Booking Inquiry — ISLE OF CEYLON',
+    'Ayubowan ISLE OF CEYLON,\n\nI would like to plan and book a Sri Lanka itinerary.',
   );
 
   return (
@@ -66,7 +66,7 @@ export function Footer({
           <div className="flex items-center gap-3.5">
             <img
               src={siteContent.brandLogoUrl || DEFAULT_BRAND_LOGO}
-              alt="Ceylon Horizon emblem"
+              alt="ISLE OF CEYLON emblem"
               referrerPolicy="no-referrer"
               onError={(e) => {
                 e.currentTarget.src = DEFAULT_BRAND_LOGO;
@@ -79,7 +79,7 @@ export function Footer({
                 href="#hero"
                 className="font-display text-xl font-semibold tracking-tight text-white"
               >
-                Ceylon Horizon
+                ISLE OF CEYLON
               </a>
               <p className="mt-1 text-xs text-slate-400">
                 {isThemed
@@ -197,7 +197,7 @@ export function Footer({
           </div>
 
           <p className="text-xs text-slate-500">
-            © {new Date().getFullYear()} Ceylon Horizon. All rights reserved.
+            © {new Date().getFullYear()} ISLE OF CEYLON. All rights reserved.
           </p>
         </div>
       </div>

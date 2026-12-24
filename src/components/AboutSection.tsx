@@ -73,7 +73,7 @@ export function AboutSection({
               journey lies in timing, solitude, and local stewardship.
             </p>
             <p>
-              Ceylon Horizon pairs private aviation and custom-fitted vehicles with architectural
+              ISLE OF CEYLON pairs private aviation and custom-fitted vehicles with architectural
               estates and conservationists who know when the mist parts over Sigiriya, which reef is
               glass-calm in July, and where quiet hospitality endures.
             </p>

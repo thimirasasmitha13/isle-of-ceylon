@@ -77,7 +77,7 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   aboutTitle: 'Curated With Architectural Precision',
   aboutSubtitle:
     'From Colombo studios to Galle Fort courtyards, our aviation, wildlife, and estate specialists orchestrate seamless private journeys across Sri Lanka.',
-  conciergeEmail: 'concierge@ceylonhorizon.lk',
+  conciergeEmail: 'concierge@isleofceylon.lk',
   conciergePhone: '+94 11 269 4800',
   conciergeWhatsapp: '+94 77 123 4567',
   officeAddress: '42 Ward Place, Colombo 07 · Lighthouse Street, Galle Fort',
@@ -312,11 +312,11 @@ export const DEFAULT_ADMIN_SETTINGS: AdminOperationalSettings = {
   defaultCurrency: 'USD',
   exchangeMarkupPercent: 0,
   emailNotificationsEnabled: true,
-  alertRecipientEmail: 'concierge@ceylonhorizon.lk',
+  alertRecipientEmail: 'concierge@isleofceylon.lk',
   whatsappNotificationsEnabled: false,
   whatsappBusinessNumber: '+94771234567',
   autoReplyTemplate:
-    'Ayubowan from Ceylon Horizon. Your Sri Lanka itinerary dossier has been received by our Colombo desk.',
+    'Ayubowan from ISLE OF CEYLON. Your Sri Lanka itinerary dossier has been received by our Colombo desk.',
 };
 
 export function sanitizeId(raw: string): string {
@@ -1594,7 +1594,7 @@ export async function updateMediaAsset(
     }
     if (updates.storagePath !== undefined) payload.storagePath = clampStr(updates.storagePath, 350);
     if (updates.altText !== undefined) {
-      payload.altText = clampMinStr(updates.altText, 2, 240, 'Ceylon Horizon asset');
+      payload.altText = clampMinStr(updates.altText, 2, 240, 'ISLE OF CEYLON asset');
     }
     if (updates.mimeType !== undefined) {
       payload.mimeType = clampMinStr(updates.mimeType, 3, 80, 'image/jpeg');
@@ -1796,7 +1796,7 @@ export async function logAdminActivity(input: {
     await setDoc(doc(db, 'adminLogs', id), {
       id,
       actorUid: clampStr(input.actorUid, 128, 'admin'),
-      actorEmail: clampStr(input.actorEmail, 160, 'admin@ceylonhorizon.lk'),
+      actorEmail: clampStr(input.actorEmail, 160, 'admin@isleofceylon.lk'),
       action: clampStr(input.action, 80, 'admin_action'),
       targetId: clampStr(input.targetId, 120),
       summary: clampStr(input.summary, 400, 'Admin action recorded'),
@@ -1888,7 +1888,7 @@ export async function saveAdminTeamMember(member: AdminProfile): Promise<void> {
   const uid = member.uid.trim();
   const existing = await getDoc(doc(db, 'admins', uid));
   const safeDisplayName = clampMinStr(member.displayName, 2, 100, 'Concierge Admin');
-  const safeEmail = clampMinStr(member.email, 5, 160, 'admin@ceylonhorizon.lk');
+  const safeEmail = clampMinStr(member.email, 5, 160, 'admin@isleofceylon.lk');
   try {
     if (existing.exists()) {
       await updateDoc(doc(db, 'admins', uid), {

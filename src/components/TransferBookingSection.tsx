@@ -1,12 +1,6 @@
 /// <reference types="google.maps" />
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AdvancedMarker,
-  Map as GoogleMap,
-  Pin,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
+import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -29,9 +23,6 @@ import { useCatalog } from '../context/CatalogContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useAutocompleteSuggestions } from '../hooks/useAutocompleteSuggestions';
 import { calculateTransferFare, formatCurrency } from '../utils/pricingEngine';
-
-const GOOGLE_MAP_ID =
-  (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string) || 'DEMO_MAP_ID';
 
 function getTomorrowIso(): string {
   const d = new Date(Date.now() + 86_400_000);
@@ -84,7 +75,40 @@ function formatDurationMinutes(totalMinutes: number): string {
   return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
 }
 
-function RoutePolylineLayer({
+function haversineKm(a: TransferPoint, b: TransferPoint): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h =
+    sinLat * sinLat +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export function estimateRouteMetrics(
+  origin: TransferPoint,
+  destination: TransferPoint,
+  waypoints: TransferPoint[] = [],
+): { distanceKm: number; durationMinutes: number } {
+  const chain = [origin, ...waypoints, destination];
+  let totalStraightKm = 0;
+  for (let i = 0; i < chain.length - 1; i += 1) {
+    totalStraightKm += haversineKm(chain[i], chain[i + 1]);
+  }
+  const roadFactor = 1.32;
+  const distanceKm = Math.max(5, Math.round(totalStraightKm * roadFactor * 10) / 10);
+  const durationMinutes = Math.max(15, Math.round((distanceKm / 50) * 60));
+  return { distanceKm, durationMinutes };
+}
+
+/**
+ * Headless Routes API calculator (no live map rendered, no map tiles billed).
+ * Computes driving distance & duration via Route.computeRoutes().
+ */
+function RouteMetricsCalculator({
   origin,
   destination,
   waypoints,
@@ -97,9 +121,7 @@ function RoutePolylineLayer({
   onRouteComputed: (details: { distanceKm: number; durationMinutes: number }) => void;
   onRouteStatusChange: (status: { loading: boolean; error: string | null }) => void;
 }) {
-  const map = useMap();
   const routesLib = useMapsLibrary('routes');
-  const polylinesRef = useRef<google.maps.Polyline[]>([]);
   const lastFetchedKeyRef = useRef<string | null>(null);
   const inFlightRef = useRef<{
     key: string;
@@ -127,18 +149,10 @@ function RoutePolylineLayer({
   );
 
   useEffect(() => {
-    if (!routesLib || !map) {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      return;
-    }
+    if (!routesLib) return;
 
     const requestKey = `${originLat.toFixed(5)},${originLng.toFixed(5)}->[${waypointsSignature}]->${destLat.toFixed(5)},${destLng.toFixed(5)}:DRIVING`;
-    if (lastFetchedKeyRef.current === requestKey) {
-      polylinesRef.current.forEach((p) => {
-        if (p.getMap() !== map) p.setMap(map);
-      });
-      return;
-    }
+    if (lastFetchedKeyRef.current === requestKey) return;
 
     let cancelled = false;
     const reusesInFlight = inFlightRef.current?.key === requestKey;
@@ -147,10 +161,6 @@ function RoutePolylineLayer({
     if (reusesInFlight && inFlightRef.current) {
       activePromise = inFlightRef.current.promise;
     } else {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      polylinesRef.current = [];
-      lastFetchedKeyRef.current = null;
-
       const intermediates =
         waypointsSignature.length > 0
           ? waypointsSignature.split('|').map((pair) => {
@@ -164,7 +174,7 @@ function RoutePolylineLayer({
         destination: { lat: destLat, lng: destLng },
         ...(intermediates ? { intermediates } : {}),
         travelMode: 'DRIVING',
-        fields: ['path', 'distanceMeters', 'durationMillis', 'viewport'],
+        fields: ['distanceMeters', 'durationMillis'],
       };
 
       activePromise = routesLib.Route.computeRoutes(request);
@@ -181,36 +191,17 @@ function RoutePolylineLayer({
         }
         lastFetchedKeyRef.current = requestKey;
 
-        if (!routes || routes.length === 0) {
+        const primaryRoute = routes?.[0];
+        if (!primaryRoute) {
           onRouteStatusChangeRef.current({
             loading: false,
-            error: 'No drivable route found between these points.',
+            error: 'Using estimated road distance.',
           });
           return;
         }
 
-        const primaryRoute = routes[0];
-        const newPolylines = primaryRoute.createPolylines();
-        newPolylines.forEach((polyline: google.maps.Polyline) => {
-          polyline.setOptions({
-            strokeColor: '#3B82F6',
-            strokeOpacity: 0.95,
-            strokeWeight: 5,
-          });
-          polyline.setMap(map);
-        });
-        polylinesRef.current = newPolylines;
-
-        if (primaryRoute.viewport) {
-          map.fitBounds(primaryRoute.viewport, {
-            top: 48,
-            right: 48,
-            bottom: 48,
-            left: 48,
-          });
-        }
-
-        const distanceKm = Math.round(((primaryRoute.distanceMeters ?? 0) / 1000) * 10) / 10;
+        const distanceKm =
+          Math.round(((primaryRoute.distanceMeters ?? 0) / 1000) * 10) / 10;
         const durationMinutes = Math.max(
           10,
           Math.round((primaryRoute.durationMillis ?? 0) / 60000),
@@ -229,41 +220,68 @@ function RoutePolylineLayer({
         console.error('Transfer route computation failed:', err);
         onRouteStatusChangeRef.current({
           loading: false,
-          error: 'Unable to calculate live road route right now.',
+          error: 'Using estimated road distance.',
         });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [routesLib, map, originLat, originLng, destLat, destLng, waypointsSignature]);
-
-  useEffect(() => {
-    return () => {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      polylinesRef.current = [];
-    };
-  }, []);
+  }, [routesLib, originLat, originLng, destLat, destLng, waypointsSignature]);
 
   return null;
 }
 
-function PlaceSearchInput({
+function GooglePlaceSearchInner({
   id,
   label,
-  selectedLabel,
+  placeholder,
+  value,
+  onChangeText,
   onSelectPoint,
 }: {
   id: string;
   label: string;
-  selectedLabel: string;
+  placeholder: string;
+  value?: string;
+  onChangeText?: (text: string) => void;
   onSelectPoint: (pt: TransferPoint) => void;
 }) {
   const placesLib = useMapsLibrary('places');
-  const [query, setQuery] = useState('');
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [internalQuery, setInternalQuery] = useState('');
   const [open, setOpen] = useState(false);
+
+  const isControlled = typeof value === 'string';
+  const query = isControlled ? value : internalQuery;
+
   const { suggestions, isLoading, error, retry, resetSession } =
     useAutocompleteSuggestions(query, ['lk']);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
+  const updateQuery = (next: string) => {
+    if (isControlled) {
+      onChangeText?.(next);
+    } else {
+      setInternalQuery(next);
+    }
+  };
 
   const handleSelectSuggestion = useCallback(
     async (suggestion: google.maps.places.AutocompleteSuggestion) => {
@@ -280,14 +298,19 @@ function PlaceSearchInput({
             place.displayName ||
             suggestion.placePrediction.text.text ||
             'Custom Sri Lanka Location';
+          const formatted = place.formattedAddress || title;
           onSelectPoint({
-            label: place.formattedAddress || title,
+            label: formatted,
             shortName: title.split(',')[0],
             lat,
             lng,
             isAirport: title.toLowerCase().includes('airport'),
           });
-          setQuery('');
+          if (isControlled) {
+            onChangeText?.(title);
+          } else {
+            setInternalQuery('');
+          }
           setOpen(false);
           resetSession();
         }
@@ -296,11 +319,11 @@ function PlaceSearchInput({
         console.error('Place fetchFields halted:', err);
       }
     },
-    [placesLib, onSelectPoint, resetSession],
+    [placesLib, onSelectPoint, resetSession, isControlled, onChangeText],
   );
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <label htmlFor={id} className="block text-xs font-medium text-slate-300">
         {label}
       </label>
@@ -313,24 +336,38 @@ function PlaceSearchInput({
           id={id}
           type="text"
           value={query}
+          autoComplete="off"
           onFocus={() => setOpen(true)}
           onChange={(e) => {
-            setQuery(e.target.value);
+            updateQuery(e.target.value);
             setOpen(true);
           }}
-          placeholder={selectedLabel}
-          className="w-full rounded-xl border border-white/15 bg-[#040B1A]/80 py-2.5 pr-4 pl-10 text-sm text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+          placeholder={placeholder}
+          className="w-full rounded-xl border border-white/15 bg-[#040B1A]/80 py-2.5 pr-9 pl-10 text-sm text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
         />
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              updateQuery('');
+              resetSession();
+            }}
+            aria-label={`Clear ${label}`}
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-white cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {open && query.trim().length >= 2 && (
-        <div className="glass-panel absolute right-0 left-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-xl p-1.5 shadow-2xl">
+        <div className="glass-panel absolute right-0 left-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-white/15 bg-[#06122B] p-1.5 shadow-2xl">
           {isLoading && (
-            <p className="px-3 py-2 text-xs text-slate-300">Searching Sri Lanka...</p>
+            <p className="px-3 py-2 text-xs text-slate-300">Searching Google Maps places...</p>
           )}
           {error && (
             <div className="flex items-center justify-between px-3 py-2 text-xs text-red-200">
-              <span>Search unavailable.</span>
+              <span>Google location search unavailable.</span>
               <button
                 type="button"
                 onClick={retry}
@@ -342,7 +379,7 @@ function PlaceSearchInput({
           )}
           {!isLoading && !error && suggestions.length === 0 && (
             <p className="px-3 py-2 text-xs text-slate-400">
-              No matching locations found.
+              No matching locations found in Sri Lanka.
             </p>
           )}
           {suggestions.map((suggestion) => {
@@ -359,8 +396,70 @@ function PlaceSearchInput({
               </button>
             );
           })}
+          {!isLoading && !error && suggestions.length > 0 && (
+            <p className="px-3 pt-1.5 pb-1 text-right text-[10px] text-slate-400">
+              Powered by Google
+            </p>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Search-bar-only Google Places Autocomplete input (no live map).
+ * Falls back cleanly to a plain text input when Google Maps key is not active.
+ */
+export function GooglePlaceSearchInput({
+  id,
+  label,
+  placeholder,
+  hasMapsKey,
+  value,
+  onChangeText,
+  onSelectPoint,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  hasMapsKey: boolean;
+  value?: string;
+  onChangeText?: (text: string) => void;
+  onSelectPoint: (pt: TransferPoint) => void;
+}) {
+  if (hasMapsKey) {
+    return (
+      <GooglePlaceSearchInner
+        id={id}
+        label={label}
+        placeholder={placeholder}
+        value={value}
+        onChangeText={onChangeText}
+        onSelectPoint={onSelectPoint}
+      />
+    );
+  }
+
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs font-medium text-slate-300">
+        {label}
+      </label>
+      <div className="relative mt-1.5">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-blue-300/80"
+          aria-hidden="true"
+        />
+        <input
+          id={id}
+          type="text"
+          value={value ?? ''}
+          onChange={(e) => onChangeText?.(e.target.value)}
+          placeholder={placeholder}
+          className="w-full rounded-xl border border-white/15 bg-[#040B1A]/80 py-2.5 pr-4 pl-10 text-sm text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+        />
+      </div>
     </div>
   );
 }
@@ -419,10 +518,7 @@ export function TransferBookingSection({
   const [routeMetrics, setRouteMetrics] = useState<{
     distanceKm: number;
     durationMinutes: number;
-  }>({
-    distanceKm: 152,
-    durationMinutes: 145,
-  });
+  }>(() => estimateRouteMetrics(origin, destination, []));
   const [routeStatus, setRouteStatus] = useState<{
     loading: boolean;
     error: string | null;
@@ -430,6 +526,11 @@ export function TransferBookingSection({
     loading: false,
     error: null,
   });
+
+  // Immediately update estimated distance/time whenever pickup, drop-off, or stops change
+  useEffect(() => {
+    setRouteMetrics(estimateRouteMetrics(origin, destination, waypoints));
+  }, [origin, destination, waypoints]);
 
   const selectedVehicle = useMemo(
     () => vehicles.find((v) => v.id === vehicleId) ?? vehicles[0],
@@ -594,7 +695,7 @@ export function TransferBookingSection({
               Airport & Inter-City Transfer Dispatch
             </h3>
             <p className="mt-1 text-sm text-slate-300">
-              Select pickup, optional stops, and drop-off points to compute live road KM & fare.
+              Select pickup, optional stops, and drop-off points to compute estimated road KM &amp; fare.
             </p>
           </div>
 
@@ -663,10 +764,11 @@ export function TransferBookingSection({
               </div>
               {hasMapsKey && (
                 <div className="mt-3">
-                  <PlaceSearchInput
+                  <GooglePlaceSearchInput
                     id="transfer-origin-search"
-                    label="Or search custom Sri Lanka pickup"
-                    selectedLabel={origin.label}
+                    label="Search pickup location (Google Maps)"
+                    placeholder={origin.label}
+                    hasMapsKey={hasMapsKey}
                     onSelectPoint={(pt) => {
                       setOrigin(pt);
                       if (pt.isAirport) setIsAirportMeetGreet(true);
@@ -702,10 +804,11 @@ export function TransferBookingSection({
               </div>
               {hasMapsKey && (
                 <div className="mt-3">
-                  <PlaceSearchInput
+                  <GooglePlaceSearchInput
                     id="transfer-dest-search"
-                    label="Or search custom hotel / villa address"
-                    selectedLabel={destination.label}
+                    label="Search drop-off location (Google Maps)"
+                    placeholder={destination.label}
+                    hasMapsKey={hasMapsKey}
                     onSelectPoint={setDestination}
                   />
                 </div>
@@ -753,10 +856,11 @@ export function TransferBookingSection({
               {waypoints.length < 4 && (
                 <div className="mt-2 space-y-2">
                   {hasMapsKey && (
-                    <PlaceSearchInput
+                    <GooglePlaceSearchInput
                       id="transfer-waypoint-search"
-                      label="Add en-route stop (Google Places)"
-                      selectedLabel="Search stop (e.g. Pinnawala, Dambulla)..."
+                      label="Add en-route stop (Google Maps)"
+                      placeholder="Search stop (e.g. Pinnawala, Dambulla)..."
+                      hasMapsKey={hasMapsKey}
                       onSelectPoint={handleAddWaypoint}
                     />
                   )}
@@ -1101,110 +1205,135 @@ export function TransferBookingSection({
           </div>
         </div>
 
-        {/* Right Panel: Live Google Map & Telemetry */}
-        <div className="glass-panel flex flex-col overflow-hidden rounded-3xl lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-6 py-4 text-xs">
-            <div className="flex flex-wrap items-center gap-2 text-slate-200">
-              <Navigation className="h-4 w-4 text-blue-300" aria-hidden="true" />
-              <span className="font-medium text-white">{origin.shortName}</span>
-              {waypoints.map((wp, idx) => (
-                <span key={`${wp.shortName}-${idx}`} className="inline-flex items-center gap-1.5">
-                  <span className="text-blue-400">→</span>
-                  <span className="text-blue-200">{wp.shortName}</span>
-                </span>
-              ))}
-              <span className="text-blue-400">→</span>
-              <span className="font-medium text-white">{destination.shortName}</span>
-            </div>
-            <div className="flex items-center gap-3 text-slate-300">
-              {routeStatus.loading && (
-                <span className="text-blue-300">Computing Sri Lanka road route...</span>
-              )}
-              {!routeStatus.loading && !routeStatus.error && (
-                <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-blue-200">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  {fare.distanceKm} km · {formatDurationMinutes(routeMetrics.durationMinutes)}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {routeStatus.error && (
-            <div
-              role="alert"
-              className="border-b border-amber-400/20 bg-amber-950/35 px-6 py-2.5 text-xs text-amber-200"
-            >
-              {routeStatus.error}
-            </div>
-          )}
-
-          {/* Explicit sized Map container */}
-          <div className="relative h-[420px] w-full flex-1 bg-[#06122B] lg:min-h-[500px]">
-            {hasMapsKey ? (
-              <GoogleMap
-                mapId={GOOGLE_MAP_ID}
-                defaultCenter={{ lat: 7.25, lng: 80.5 }}
-                defaultZoom={7}
-                gestureHandling="cooperative"
-                disableDefaultUI={false}
-                streetViewControl={false}
-                mapTypeControl={false}
-                internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-                style={{ width: '100%', height: '100%' }}
-              >
-                <AdvancedMarker
-                  position={{ lat: origin.lat, lng: origin.lng }}
-                  title={`Pickup: ${origin.shortName}`}
-                >
-                  <Pin
-                    background="#2563EB"
-                    borderColor="#93C5FD"
-                    glyphColor="#FFFFFF"
-                    glyphText="A"
-                  />
-                </AdvancedMarker>
-
+        {/* Right Panel: Route Summary, Timeline & Vehicle Dossier */}
+        <div className="glass-panel flex flex-col justify-between overflow-hidden rounded-3xl lg:col-span-7">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-6 py-4 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-slate-200">
+                <Navigation className="h-4 w-4 text-blue-300" aria-hidden="true" />
+                <span className="font-medium text-white">{origin.shortName}</span>
                 {waypoints.map((wp, idx) => (
-                  <AdvancedMarker
-                    key={`marker-${wp.shortName}-${idx}`}
-                    position={{ lat: wp.lat, lng: wp.lng }}
-                    title={`Stop ${idx + 1}: ${wp.shortName}`}
-                  >
-                    <Pin
-                      background="#D99B26"
-                      borderColor="#FEF3C7"
-                      glyphColor="#040B1A"
-                      glyphText={String(idx + 1)}
-                    />
-                  </AdvancedMarker>
+                  <span key={`${wp.shortName}-${idx}`} className="inline-flex items-center gap-1.5">
+                    <span className="text-blue-400">→</span>
+                    <span className="text-blue-200">{wp.shortName}</span>
+                  </span>
                 ))}
-
-                <AdvancedMarker
-                  position={{ lat: destination.lat, lng: destination.lng }}
-                  title={`Drop-off: ${destination.shortName}`}
-                >
-                  <Pin
-                    background="#0F172A"
-                    borderColor="#60A5FA"
-                    glyphColor="#93C5FD"
-                    glyphText="B"
-                  />
-                </AdvancedMarker>
-
-                <RoutePolylineLayer
-                  origin={origin}
-                  destination={destination}
-                  waypoints={waypoints}
-                  onRouteComputed={setRouteMetrics}
-                  onRouteStatusChange={setRouteStatus}
-                />
-              </GoogleMap>
-            ) : (
-              <div className="flex h-full w-full items-center justify-center p-8 text-center text-sm text-slate-300">
-                Google Maps key unavailable. Configure VITE_GOOGLE_MAPS_API_KEY to view live
-                routing.
+                <span className="text-blue-400">→</span>
+                <span className="font-medium text-white">{destination.shortName}</span>
               </div>
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-blue-200">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                {routeStatus.loading
+                  ? 'Calculating road KM...'
+                  : `${fare.distanceKm} km · ${formatDurationMinutes(routeMetrics.durationMinutes)}`}
+              </span>
+            </div>
+            {hasMapsKey && (
+              <RouteMetricsCalculator
+                origin={origin}
+                destination={destination}
+                waypoints={waypoints}
+                onRouteComputed={setRouteMetrics}
+                onRouteStatusChange={setRouteStatus}
+              />
             )}
+
+            <div className="space-y-6 p-6 sm:p-7">
+              {/* Route Timeline */}
+              <div>
+                <p className="text-xs font-medium text-blue-200/90">Transfer Route Itinerary</p>
+                <ol className="mt-4 space-y-4">
+                  <li className="flex items-start gap-3.5">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">
+                      A
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-400">Pickup Point</p>
+                      <p className="text-sm font-medium text-white">{origin.label}</p>
+                    </div>
+                  </li>
+                  {waypoints.map((wp, idx) => (
+                    <li key={`tl-${wp.shortName}-${idx}`} className="flex items-start gap-3.5">
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500/90 text-xs font-semibold text-[#040B1A]">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs text-amber-200/80">En-Route Stop {idx + 1}</p>
+                        <p className="text-sm font-medium text-slate-100">{wp.label}</p>
+                      </div>
+                    </li>
+                  ))}
+                  <li className="flex items-start gap-3.5">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue-400/50 bg-[#0F172A] text-xs font-semibold text-blue-200">
+                      B
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-400">Drop-off Point</p>
+                      <p className="text-sm font-medium text-white">{destination.label}</p>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+
+              {/* Key Journey Metrics */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <p className="text-[11px] text-slate-400">Estimated Distance</p>
+                  <p className="mt-1 font-mono text-xl font-medium tabular-nums text-white">
+                    {fare.distanceKm.toFixed(1)} km
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    {isRoundTrip ? 'Round-trip total' : 'Direct one-way'}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <p className="text-[11px] text-slate-400">Estimated Drive</p>
+                  <p className="mt-1 font-mono text-xl font-medium tabular-nums text-white">
+                    {formatDurationMinutes(routeMetrics.durationMinutes)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Private chauffeur pace
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-blue-400/25 bg-blue-950/30 p-4">
+                  <p className="text-[11px] text-blue-200/80">Fixed Fare Estimate</p>
+                  <p className="mt-1 font-mono text-xl font-medium tabular-nums text-white">
+                    {formatCurrency(fare.totalUsd)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-blue-200/75">
+                    {selectedVehicle.name}
+                  </p>
+                </div>
+              </div>
+
+              {/* Selected Vehicle & Amenities */}
+              <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-medium text-blue-200/90">Selected Vehicle Class</p>
+                    <p className="mt-0.5 text-base font-medium text-white">
+                      {selectedVehicle.name}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-slate-300">
+                    Up to {selectedVehicle.seats} seats · {selectedVehicle.luggage} bags
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                  {selectedVehicle.description}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {selectedVehicle.amenities.map((amenity) => (
+                    <span
+                      key={amenity}
+                      className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-slate-200"
+                    >
+                      {amenity}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           {reservedTransfer && (

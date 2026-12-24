@@ -45,7 +45,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="flex min-h-screen items-center justify-center bg-[#040B1A] px-6 text-slate-100">
           <div className="glass-panel max-w-lg rounded-3xl p-8 text-center">
-            <p className="text-xs font-medium text-blue-300">Ceylon Horizon</p>
+            <p className="text-xs font-medium text-blue-300">ISLE OF CEYLON</p>
             <h1 className="mt-2 font-display text-3xl font-medium text-white">
               Session Interrupted
             </h1>
